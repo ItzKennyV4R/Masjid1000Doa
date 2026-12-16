@@ -1,0 +1,2347 @@
+/**
+ * Realistic, Modest Rigged Humanoid Avatar for Masjid 1000 Doa.
+ *
+ * Features:
+ *  - Loads uploaded rigged .GLB / .VRM humanoids with GLTFLoader, AnimationMixer,
+ *    and morph targets (face shape / expressions / build).
+ *  - High-craft 7.5-head proportional procedural fallback skeleton (~1.72m) with
+ *    smooth LatheGeometry limbs, neck, hands with 5 fingers, sculpted head with
+ *    nose, ears, eyebrows, and realistic eyes that blink randomly.
+ *  - PBR MeshPhysicalMaterial skin (subtle subsurface sheen + micro-normal) and
+ *    real cloth meshes with cotton/silk normal maps, songket weave, and cloth sway.
+ *  - Full modest Men's & Women's wardrobe + automatic indoor (barefoot/socks) vs
+ *    outdoor (sandals) footwear switching.
+ *  - Blended skeletal AnimationMixer crossfades (idle, walk, run, + 8 emotes),
+ *    head look-at tracking, simple foot IK grounding, and remote-player LOD.
+ */
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import {
+  AnimationStateName,
+  buildHumanoidAnimationClips,
+  matchExternalClip,
+} from './avatarAnimations';
+import { AvatarConfig, EMOTES, EmoteId } from './config';
+import {
+  attachClothSwayShader,
+  ClothSwayUniforms,
+  createFabricNormalMap,
+  createGhutrahTexture,
+  createSkinNormalMap,
+  createSongketAlbedoTexture,
+} from './fabricTextures';
+
+// Shared singleton procedural textures & clips (zero duplication across multiplayer peers)
+let sharedCottonNormal: THREE.CanvasTexture | null = null;
+let sharedSilkNormal: THREE.CanvasTexture | null = null;
+let sharedSkinNormal: THREE.CanvasTexture | null = null;
+let sharedSongketTex: THREE.CanvasTexture | null = null;
+let sharedGhutrahTex: THREE.CanvasTexture | null = null;
+let sharedClips: Record<AnimationStateName, THREE.AnimationClip> | null = null;
+
+function ensureSharedAssets() {
+  if (!sharedCottonNormal) sharedCottonNormal = createFabricNormalMap('cotton');
+  if (!sharedSilkNormal) sharedSilkNormal = createFabricNormalMap('silk');
+  if (!sharedSkinNormal) sharedSkinNormal = createSkinNormalMap();
+  if (!sharedSongketTex) sharedSongketTex = createSongketAlbedoTexture();
+  if (!sharedGhutrahTex) sharedGhutrahTex = createGhutrahTexture();
+  if (!sharedClips) sharedClips = buildHumanoidAnimationClips();
+}
+
+function makeNameTagSprite(name: string): THREE.Sprite {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 108;
+  const ctx = canvas.getContext('2d')!;
+
+  const display = name.trim() || 'Tetamu';
+  ctx.font = '600 38px "Plus Jakarta Sans", sans-serif';
+  const measured = Math.min(440, Math.max(168, ctx.measureText(display).width + 64));
+  const rx = (512 - measured) / 2;
+  const ry = 18;
+  const rh = 72;
+  const r = 36;
+
+  ctx.beginPath();
+  ctx.moveTo(rx + r, ry);
+  ctx.lineTo(rx + measured - r, ry);
+  ctx.quadraticCurveTo(rx + measured, ry, rx + measured, ry + r);
+  ctx.quadraticCurveTo(rx + measured, ry + rh, rx + measured - r, ry + rh);
+  ctx.lineTo(rx + r, ry + rh);
+  ctx.quadraticCurveTo(rx, ry + rh, rx, ry + r);
+  ctx.quadraticCurveTo(rx, ry, rx + r, ry);
+  ctx.closePath();
+
+  ctx.fillStyle = 'rgba(14, 17, 24, 0.62)';
+  ctx.fill();
+
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(display.slice(0, 18), 256, 55);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+
+  const mat = new THREE.SpriteMaterial({
+    map: tex,
+    transparent: true,
+    depthTest: true,
+    depthWrite: false,
+  });
+  const sprite = new THREE.Sprite(mat);
+  sprite.scale.set(1.22, 0.255, 1);
+  return sprite;
+}
+
+function makeEmojiSprite(emoji: string): THREE.Sprite {
+  const canvas = document.createElement('canvas');
+  canvas.width = 160;
+  canvas.height = 160;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.beginPath();
+  ctx.arc(80, 80, 64, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(13, 17, 24, 0.92)';
+  ctx.fill();
+  ctx.strokeStyle = '#d4af37';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+
+  ctx.font = '72px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(emoji, 80, 86);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+
+  const mat = new THREE.SpriteMaterial({
+    map: tex,
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+  });
+  const sprite = new THREE.Sprite(mat);
+  sprite.scale.set(0.54, 0.54, 1);
+  sprite.renderOrder = 20;
+  return sprite;
+}
+
+/**
+ * Helper to create smooth organic LatheGeometry profiles for human limbs, torso, and robes.
+ */
+function createLathe(
+  points: Array<[number, number]>,
+  segments: number,
+  phiStart = 0,
+  phiLength = Math.PI * 2,
+): THREE.LatheGeometry {
+  const vecs = points.map(([r, y]) => new THREE.Vector2(Math.max(0.001, r), y));
+  return new THREE.LatheGeometry(vecs, segments, phiStart, phiLength);
+}
+
+/**
+ * Builds a seamless, anatomically sculpted 3D human head mesh (rounded cranium,
+ * tapered jawline & softly rounded chin, cheekbones, gentle brow ridge, and
+ * recessed eye sockets so eyeballs sit naturally inside the orbits).
+ */
+function buildSculptedHeadGeometry(seg: number, isFemale: boolean): THREE.SphereGeometry {
+  const geo = new THREE.SphereGeometry(1, seg, Math.max(12, Math.round(seg * 0.85)));
+  const pos = geo.attributes.position;
+
+  const cy = 0.118;
+  const cz = -0.005;
+  const rx = isFemale ? 0.074 : 0.078;
+  const ry = 0.106;
+  const rz = isFemale ? 0.089 : 0.092;
+
+  for (let i = 0; i < pos.count; i++) {
+    const nx = pos.getX(i);
+    const ny = pos.getY(i);
+    const nz = pos.getZ(i);
+
+    const lowerT = THREE.MathUtils.clamp(-ny, 0, 1);
+    const frontT = THREE.MathUtils.clamp(nz, 0, 1);
+    const backT = THREE.MathUtils.clamp(-nz, 0, 1);
+
+    // Graceful jawline & chin taper (slightly softer/narrower for female)
+    const jawNarrow = isFemale ? 0.38 : 0.33;
+    const jawTaper = 1.0 - jawNarrow * Math.pow(lowerT, 1.45);
+
+    // Chin prominence in front, clean occipital-to-neck tuck behind
+    const submentalPull = lowerT * lowerT * (0.016 * frontT - 0.022 * backT);
+
+    // Natural occipital cranium curve at back of skull
+    const occiput = Math.exp(-Math.pow((ny - 0.24) / 0.45, 2)) * backT * 0.008;
+
+    // Gentle forehead plane
+    const foreheadFlat =
+      Math.exp(-Math.pow((ny - 0.48) / 0.28, 2)) * Math.pow(frontT, 3) * 0.004;
+
+    // Subtle orbital eye-socket recess so eyes nest naturally in the face
+    const eyeDx = (Math.abs(nx) - 0.37) / 0.22;
+    const eyeDy = (ny - 0.07) / 0.14;
+    const orbital =
+      Math.exp(-(eyeDx * eyeDx + eyeDy * eyeDy)) * Math.pow(frontT, 2) * 0.0055;
+
+    // Subtle brow ridge (slightly gentler for female)
+    const browAmp = isFemale ? 0.0018 : 0.003;
+    const brow =
+      Math.exp(-Math.pow((ny - 0.24) / 0.1, 2) - Math.pow(nx / 0.52, 2)) *
+      Math.pow(frontT, 2) *
+      browAmp;
+
+    // Subtle cheekbone fullness
+    const cheek =
+      Math.exp(
+        -Math.pow((Math.abs(nx) - 0.55) / 0.24, 2) - Math.pow((ny + 0.1) / 0.18, 2),
+      ) *
+      frontT *
+      0.0032;
+
+    const x = nx * rx * jawTaper + Math.sign(nx) * cheek * 0.42;
+    let y = cy + ny * ry;
+    if (ny < -0.5 && nz < 0.15) {
+      y += (-ny - 0.5) * (0.15 - nz) * 0.015;
+    }
+    const z =
+      cz +
+      nz * rz +
+      submentalPull -
+      occiput -
+      foreheadFlat -
+      orbital +
+      brow +
+      cheek * 0.65;
+
+    pos.setXYZ(i, x, y, z);
+  }
+
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// Reusable scratch vectors & quaternions for head look-at and foot IK (zero GC)
+const _worldPos = new THREE.Vector3();
+const _localTarget = new THREE.Vector3();
+const _footWorldL = new THREE.Vector3();
+const _footWorldR = new THREE.Vector3();
+const _lookEuler = new THREE.Euler();
+const _invQuat = new THREE.Quaternion();
+const _lipTint = new THREE.Color('#8e4742');
+const _procQuat = new THREE.Quaternion();
+const _procEuler = new THREE.Euler();
+const _tintTarget = new THREE.Color();
+
+export interface MorphTargetInfo {
+  name: string;
+  value: number;
+}
+
+export interface CustomCharacterStatus {
+  boyFileName: string | null;
+  girlFileName: string | null;
+  activeSource: 'boy_glb' | 'girl_glb' | 'girl_from_boy_glb' | 'procedural';
+  triangleCount: number;
+  hasSkeleton: boolean;
+  hasEmbeddedAnimations: boolean;
+}
+
+interface StoredGlbAsset {
+  fileName: string;
+  buffer: ArrayBuffer;
+}
+
+interface ProceduralPartRef {
+  obj: THREE.Object3D;
+  restQuat: THREE.Quaternion;
+  restPos: THREE.Vector3;
+}
+
+interface CustomPartRig {
+  hips?: ProceduralPartRef;
+  spine?: ProceduralPartRef;
+  neck?: ProceduralPartRef;
+  head?: ProceduralPartRef;
+  leftArm?: ProceduralPartRef;
+  rightArm?: ProceduralPartRef;
+  leftForeArm?: ProceduralPartRef;
+  rightForeArm?: ProceduralPartRef;
+  leftUpLeg?: ProceduralPartRef;
+  rightUpLeg?: ProceduralPartRef;
+  leftLeg?: ProceduralPartRef;
+  rightLeg?: ProceduralPartRef;
+}
+
+interface TintedClothMaterial {
+  material: THREE.MeshStandardMaterial;
+  originalColor: THREE.Color;
+}
+
+export class MosqueAvatar {
+  public readonly root = new THREE.Group();
+  private readonly characterScaleGroup = new THREE.Group();
+  private readonly proceduralRoot = new THREE.Group();
+  private customModelRoot: THREE.Group | null = null;
+  private isRemoteLod: boolean;
+
+  // Skeleton bones (procedural humanoid rig)
+  private bones: Record<string, THREE.Bone> = {};
+  private headBone: THREE.Object3D | null = null;
+  private neckBone: THREE.Object3D | null = null;
+  private hipsBone: THREE.Object3D | null = null;
+  private leftFootBone: THREE.Object3D | null = null;
+  private rightFootBone: THREE.Object3D | null = null;
+
+  // Dynamic facial & anatomical elements
+  private leftEyelid: THREE.Mesh | null = null;
+  private rightEyelid: THREE.Mesh | null = null;
+  private headMesh: THREE.Mesh | null = null;
+  private headMeshGroup = new THREE.Group();
+  private hairHolder = new THREE.Group();
+  private headwearHolder = new THREE.Group();
+  private torsoGarmentHolder = new THREE.Group();
+  private hipGarmentHolder = new THREE.Group();
+  private leftUpperSleeveHolder = new THREE.Group();
+  private leftLowerSleeveHolder = new THREE.Group();
+  private rightUpperSleeveHolder = new THREE.Group();
+  private rightLowerSleeveHolder = new THREE.Group();
+  private leftLegClothHolder = new THREE.Group();
+  private rightLegClothHolder = new THREE.Group();
+  private leftFootHolder = new THREE.Group();
+  private rightFootHolder = new THREE.Group();
+
+  // PBR Materials
+  private skinMat: THREE.MeshPhysicalMaterial;
+  private lipMat: THREE.MeshStandardMaterial;
+  private primaryClothMat: THREE.MeshPhysicalMaterial;
+  private secondaryClothMat: THREE.MeshPhysicalMaterial;
+  private songketMat: THREE.MeshPhysicalMaterial;
+  private headwearMat: THREE.MeshPhysicalMaterial;
+  private rigidHeadwearMat: THREE.MeshPhysicalMaterial;
+  private hairMat: THREE.MeshStandardMaterial;
+  private irisMat: THREE.MeshStandardMaterial;
+  private sockMat: THREE.MeshStandardMaterial;
+  private sandalMat: THREE.MeshStandardMaterial;
+  private goldMat: THREE.MeshStandardMaterial;
+  private agalMat: THREE.MeshStandardMaterial;
+
+  // Cloth sway shader uniforms
+  private clothUniforms: ClothSwayUniforms = {
+    uTime: { value: 0 },
+    uMoveSpeed: { value: 0 },
+    uSwayStrength: { value: 1.0 },
+  };
+
+  // Skeletal AnimationMixer & crossfading state
+  private mixer: THREE.AnimationMixer;
+  private actions: Partial<Record<AnimationStateName, THREE.AnimationAction>> = {};
+  private currentAnim: AnimationStateName = 'idle';
+  private activeEmote: EmoteId | null = null;
+  private emoteRemaining = 0;
+
+  // Procedural life timers (random blink + smooth drift-free head look-at)
+  private nextBlinkTimer = 2.6;
+  private blinkPhase = 0; // 0 = open, >0 = blinking
+  private lookYaw = 0;
+  private lookPitch = 0;
+  private appliedHeadLookQuat = new THREE.Quaternion();
+  private appliedNeckLookQuat = new THREE.Quaternion();
+  private hasAppliedLook = false;
+  private isOutdoors = false;
+
+  // Custom Boy / Girl GLB character assets, procedural rig fallback, clothing tinting & head attachment
+  private boyGlbAsset: StoredGlbAsset | null = null;
+  private girlGlbAsset: StoredGlbAsset | null = null;
+  private activeGlbSource: CustomCharacterStatus['activeSource'] = 'procedural';
+  private customTriangleCount = 0;
+  private customHasSkeleton = false;
+  private customHasEmbeddedAnims = false;
+  private customPartRig: CustomPartRig = {};
+  private customRestY = 0;
+  private customWalkPhase = 0;
+  private customIdleTime = 0;
+  private customClothMaterials: TintedClothMaterial[] = [];
+  private customHeadwearHolder = new THREE.Group();
+  private morphMeshes: THREE.Mesh[] = [];
+  private customMorphValues = new Map<string, number>();
+
+  // Floating Name & Emote Sprites
+  private nameSprite: THREE.Sprite;
+  private emoteSprite: THREE.Sprite | null = null;
+  private emoteElapsed = 0;
+  private emoteDuration = 2.4;
+
+  private config: AvatarConfig;
+
+  constructor(
+    config: AvatarConfig,
+    contactShadowTex: THREE.Texture,
+    options?: { isRemoteLod?: boolean },
+  ) {
+    ensureSharedAssets();
+    this.config = { ...config };
+    this.isRemoteLod = Boolean(options?.isRemoteLod);
+
+    // Subtle subsurface skin PBR material
+    this.skinMat = new THREE.MeshPhysicalMaterial({
+      color: config.skin,
+      roughness: 0.56,
+      metalness: 0.0,
+      sheen: 0.34,
+      sheenRoughness: 0.65,
+      sheenColor: new THREE.Color('#ffbfa0'),
+      normalMap: sharedSkinNormal,
+      normalScale: new THREE.Vector2(0.18, 0.18),
+    });
+
+    this.lipMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(config.skin).lerp(_lipTint, 0.32),
+      roughness: 0.44,
+      metalness: 0.02,
+    });
+
+    // Real cloth PBR materials (silk sheen vs cotton matte + normal map + vertex sway)
+    this.primaryClothMat = new THREE.MeshPhysicalMaterial({
+      color: config.primaryColor,
+      roughness: 0.78,
+      metalness: 0.02,
+      sheen: 0.35,
+      sheenRoughness: 0.5,
+      sheenColor: new THREE.Color('#ffffff'),
+      normalMap: sharedCottonNormal,
+      normalScale: new THREE.Vector2(0.55, 0.55),
+      side: THREE.DoubleSide,
+    });
+    attachClothSwayShader(this.primaryClothMat, this.clothUniforms, 1.0);
+
+    this.secondaryClothMat = new THREE.MeshPhysicalMaterial({
+      color: config.secondaryColor,
+      roughness: 0.82,
+      metalness: 0.02,
+      sheen: 0.25,
+      sheenRoughness: 0.6,
+      sheenColor: new THREE.Color('#ffffff'),
+      normalMap: sharedCottonNormal,
+      normalScale: new THREE.Vector2(0.48, 0.48),
+      side: THREE.DoubleSide,
+    });
+    attachClothSwayShader(this.secondaryClothMat, this.clothUniforms, 0.85);
+
+    this.songketMat = new THREE.MeshPhysicalMaterial({
+      color: config.secondaryColor,
+      map: sharedSongketTex,
+      roughness: 0.44,
+      metalness: 0.22,
+      sheen: 0.72,
+      sheenRoughness: 0.35,
+      sheenColor: new THREE.Color('#f4d87d'),
+      normalMap: sharedSilkNormal,
+      normalScale: new THREE.Vector2(0.45, 0.45),
+      side: THREE.DoubleSide,
+    });
+    attachClothSwayShader(this.songketMat, this.clothUniforms, 0.7);
+
+    // Flowing veil / shawl material (with gentle cloth sway on lower drapes)
+    this.headwearMat = new THREE.MeshPhysicalMaterial({
+      color: config.headwearColor,
+      roughness: 0.76,
+      metalness: 0.02,
+      sheen: 0.42,
+      sheenRoughness: 0.48,
+      sheenColor: new THREE.Color('#ffffff'),
+      normalMap: sharedSilkNormal,
+      normalScale: new THREE.Vector2(0.38, 0.38),
+      side: THREE.DoubleSide,
+    });
+    attachClothSwayShader(this.headwearMat, this.clothUniforms, 0.85);
+
+    // Structured / fitted headwear material (NO cloth sway wobble for songkok, kopiah, serban, hijab skullcap)
+    this.rigidHeadwearMat = new THREE.MeshPhysicalMaterial({
+      color: config.headwearColor,
+      roughness: 0.8,
+      metalness: 0.02,
+      sheen: 0.34,
+      sheenRoughness: 0.54,
+      sheenColor: new THREE.Color('#ffffff'),
+      normalMap: sharedCottonNormal,
+      normalScale: new THREE.Vector2(0.35, 0.35),
+      side: THREE.DoubleSide,
+    });
+
+    this.hairMat = new THREE.MeshStandardMaterial({
+      color: config.hairColor,
+      roughness: 0.62,
+      metalness: 0.06,
+    });
+    this.irisMat = new THREE.MeshStandardMaterial({
+      color: config.eyeColor,
+      roughness: 0.14,
+      metalness: 0.05,
+    });
+    this.sockMat = new THREE.MeshStandardMaterial({
+      color: 0x262930,
+      roughness: 0.9,
+      metalness: 0.0,
+    });
+    this.sandalMat = new THREE.MeshStandardMaterial({
+      color: 0x4b2f1c,
+      roughness: 0.54,
+      metalness: 0.08,
+    });
+    this.goldMat = new THREE.MeshStandardMaterial({
+      color: 0xd4af37,
+      roughness: 0.26,
+      metalness: 0.88,
+    });
+    this.agalMat = new THREE.MeshStandardMaterial({
+      color: 0x16161a,
+      roughness: 0.72,
+      metalness: 0.05,
+    });
+
+    // Grounded contact shadow disc right above carpet
+    const shadowDisc = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.92, 0.92),
+      new THREE.MeshBasicMaterial({
+        map: contactShadowTex,
+        transparent: true,
+        depthWrite: false,
+        opacity: 0.52,
+      }),
+    );
+    shadowDisc.rotation.x = -Math.PI / 2;
+    shadowDisc.position.y = 0.02;
+    this.root.add(shadowDisc);
+
+    this.root.add(this.characterScaleGroup);
+    this.characterScaleGroup.add(this.proceduralRoot);
+
+    // Build realistic 7.5-head rigged humanoid skeleton & anatomy
+    this.buildProceduralHumanoid();
+
+    // Initialize AnimationMixer on the procedural skeleton
+    this.mixer = new THREE.AnimationMixer(this.proceduralRoot);
+    this.setupProceduralActions();
+
+    // Apply initial fabric, body proportions, hair, outfit, headwear, and footwear
+    this.applyMaterialsAndProportions();
+    this.rebuildHair();
+    this.rebuildOutfitAndHeadwear();
+    this.rebuildFootwear();
+
+    // Floating name tag above head
+    this.nameSprite = makeNameTagSprite(config.name);
+    this.nameSprite.position.set(0, 1.98, 0);
+    this.root.add(this.nameSprite);
+  }
+
+  // ---------------------------------------------------------------------------
+  // 1. REALISTIC 7.5-HEAD PROPORTIONAL RIGGED HUMANOID BUILDER
+  // Total standing height ≈ 1.72m (Head ≈ 0.228m → 7.54 heads tall)
+  // ---------------------------------------------------------------------------
+  private buildProceduralHumanoid() {
+    const seg = this.isRemoteLod ? 10 : 18;
+    const limbSeg = this.isRemoteLod ? 8 : 14;
+
+    // Hierarchical Skeleton Bones
+    const hips = new THREE.Bone();
+    hips.name = 'Hips';
+    hips.position.set(0, 0.9, 0);
+
+    const spine = new THREE.Bone();
+    spine.name = 'Spine';
+    spine.position.set(0, 0.14, 0);
+    hips.add(spine);
+
+    const chest = new THREE.Bone();
+    chest.name = 'Chest';
+    chest.position.set(0, 0.22, 0);
+    spine.add(chest);
+
+    const neck = new THREE.Bone();
+    neck.name = 'Neck';
+    neck.position.set(0, 0.22, 0);
+    chest.add(neck);
+
+    const head = new THREE.Bone();
+    head.name = 'Head';
+    head.position.set(0, 0.085, 0);
+    neck.add(head);
+
+    // Arms (attached to Chest at shoulder height y ≈ 1.44m)
+    const leftUpperArm = new THREE.Bone();
+    leftUpperArm.name = 'LeftUpperArm';
+    leftUpperArm.position.set(-0.2, 0.18, 0);
+    chest.add(leftUpperArm);
+
+    const leftForeArm = new THREE.Bone();
+    leftForeArm.name = 'LeftForeArm';
+    leftForeArm.position.set(0, -0.29, 0);
+    leftUpperArm.add(leftForeArm);
+
+    const rightUpperArm = new THREE.Bone();
+    rightUpperArm.name = 'RightUpperArm';
+    rightUpperArm.position.set(0.2, 0.18, 0);
+    chest.add(rightUpperArm);
+
+    const rightForeArm = new THREE.Bone();
+    rightForeArm.name = 'RightForeArm';
+    rightForeArm.position.set(0, -0.29, 0);
+    rightUpperArm.add(rightForeArm);
+
+    // Legs (attached to Hips at y = 0.90m → 0.44m thigh + 0.42m shin + 0.04m ankle/sole = 0.90m)
+    const leftThigh = new THREE.Bone();
+    leftThigh.name = 'LeftThigh';
+    leftThigh.position.set(-0.1, -0.02, 0);
+    hips.add(leftThigh);
+
+    const leftShin = new THREE.Bone();
+    leftShin.name = 'LeftShin';
+    leftShin.position.set(0, -0.43, 0);
+    leftThigh.add(leftShin);
+
+    const leftFoot = new THREE.Bone();
+    leftFoot.name = 'LeftFoot';
+    leftFoot.position.set(0, -0.41, 0);
+    leftShin.add(leftFoot);
+
+    const rightThigh = new THREE.Bone();
+    rightThigh.name = 'RightThigh';
+    rightThigh.position.set(0.1, -0.02, 0);
+    hips.add(rightThigh);
+
+    const rightShin = new THREE.Bone();
+    rightShin.name = 'RightShin';
+    rightShin.position.set(0, -0.43, 0);
+    rightThigh.add(rightShin);
+
+    const rightFoot = new THREE.Bone();
+    rightFoot.name = 'RightFoot';
+    rightFoot.position.set(0, -0.41, 0);
+    rightShin.add(rightFoot);
+
+    this.proceduralRoot.add(hips);
+    this.bones = {
+      Hips: hips,
+      Spine: spine,
+      Chest: chest,
+      Neck: neck,
+      Head: head,
+      LeftUpperArm: leftUpperArm,
+      LeftForeArm: leftForeArm,
+      RightUpperArm: rightUpperArm,
+      RightForeArm: rightForeArm,
+      LeftThigh: leftThigh,
+      LeftShin: leftShin,
+      LeftFoot: leftFoot,
+      RightThigh: rightThigh,
+      RightShin: rightShin,
+      RightFoot: rightFoot,
+    };
+    this.hipsBone = hips;
+    this.neckBone = neck;
+    this.headBone = head;
+    this.leftFootBone = leftFoot;
+    this.rightFootBone = rightFoot;
+
+    // --- Anatomical Neck (seated naturally behind the jawline & beneath the occiput) ---
+    const neckMesh = new THREE.Mesh(
+      createLathe(
+        [
+          [0.064, -0.02],
+          [0.052, 0.018],
+          [0.047, 0.062],
+          [0.049, 0.105],
+        ],
+        limbSeg,
+      ),
+      this.skinMat,
+    );
+    neckMesh.position.set(0, 0, -0.015);
+    neckMesh.castShadow = true;
+    neck.add(neckMesh);
+
+    // --- Anatomical Sculpted Human Head (seamless deformed cranium/jaw + crisp realistic features) ---
+    head.add(this.headMeshGroup);
+
+    const headGeo = buildSculptedHeadGeometry(this.isRemoteLod ? 14 : 26, this.config.gender === 'female');
+    const headMesh = new THREE.Mesh(headGeo, this.skinMat);
+    headMesh.castShadow = true;
+    headMesh.receiveShadow = true;
+    this.headMesh = headMesh;
+    this.headMeshGroup.add(headMesh);
+
+    // Sculpted Nose (graceful tapered bridge + rounded tip + subtle nostril wings)
+    const noseBridge = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.0052, 0.0082, 0.036, 10),
+      this.skinMat,
+    );
+    noseBridge.position.set(0, 0.114, 0.088);
+    noseBridge.rotation.x = -0.34;
+    this.headMeshGroup.add(noseBridge);
+
+    const noseTip = new THREE.Mesh(new THREE.SphereGeometry(0.0092, 10, 10), this.skinMat);
+    noseTip.scale.set(1.08, 0.84, 0.92);
+    noseTip.position.set(0, 0.096, 0.096);
+    this.headMeshGroup.add(noseTip);
+
+    for (const side of [-1, 1]) {
+      const nostrilWing = new THREE.Mesh(new THREE.SphereGeometry(0.0062, 8, 8), this.skinMat);
+      nostrilWing.scale.set(1.05, 0.78, 0.9);
+      nostrilWing.position.set(side * 0.0078, 0.0935, 0.09);
+      this.headMeshGroup.add(nostrilWing);
+    }
+
+    // Refined Sculpted Lips (harmonized with skin tone: upper bow + soft lower lip)
+    const upperLip = new THREE.Mesh(new THREE.CapsuleGeometry(0.0042, 0.022, 4, 8), this.lipMat);
+    upperLip.rotation.z = Math.PI / 2;
+    upperLip.scale.set(1.0, 1.0, 0.72);
+    upperLip.position.set(0, 0.0672, 0.0785);
+    this.headMeshGroup.add(upperLip);
+
+    const lowerLip = new THREE.Mesh(new THREE.CapsuleGeometry(0.005, 0.019, 4, 8), this.lipMat);
+    lowerLip.rotation.z = Math.PI / 2;
+    lowerLip.scale.set(1.0, 1.0, 0.76);
+    lowerLip.position.set(0, 0.0622, 0.0778);
+    this.headMeshGroup.add(lowerLip);
+
+    // Sculpted Left & Right Ears (angled slightly rearward against the temples)
+    for (const side of [-1, 1]) {
+      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.021, 10, 10), this.skinMat);
+      ear.scale.set(0.32, 1.12, 0.68);
+      ear.position.set(side * 0.075, 0.116, -0.012);
+      ear.rotation.y = side * -0.24;
+      ear.rotation.z = side * -0.08;
+      this.headMeshGroup.add(ear);
+    }
+
+    // Realistic Eyes (spherical sclera + curved iris/pupil + concentric upper/lower eyelids + lash line + arched brows)
+    const scleraMat = new THREE.MeshPhysicalMaterial({
+      color: 0xf7f5f0,
+      roughness: 0.12,
+      clearcoat: 0.85,
+      clearcoatRoughness: 0.08,
+    });
+    const pupilMat = new THREE.MeshBasicMaterial({ color: 0x090a0d });
+    const lashMat = new THREE.MeshStandardMaterial({ color: 0x1b1512, roughness: 0.7 });
+    const glintMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+
+    for (const side of [-1, 1]) {
+      const eyeGroup = new THREE.Group();
+      eyeGroup.position.set(side * 0.0285, 0.1255, 0.0725);
+      // Slight natural outward conformity with facial curvature
+      eyeGroup.rotation.y = side * 0.11;
+
+      const eyeRadius = 0.0124;
+      const sclera = new THREE.Mesh(new THREE.SphereGeometry(eyeRadius, 14, 12), scleraMat);
+      eyeGroup.add(sclera);
+
+      // Curved iris cap hugging the eyeball surface
+      const iris = new THREE.Mesh(
+        new THREE.SphereGeometry(eyeRadius + 0.00035, 14, 8, 0, Math.PI * 2, 0, 0.46),
+        this.irisMat,
+      );
+      iris.rotation.x = Math.PI / 2;
+      eyeGroup.add(iris);
+
+      // Curved dark pupil centered in iris
+      const pupil = new THREE.Mesh(
+        new THREE.SphereGeometry(eyeRadius + 0.00055, 12, 6, 0, Math.PI * 2, 0, 0.22),
+        pupilMat,
+      );
+      pupil.rotation.x = Math.PI / 2;
+      eyeGroup.add(pupil);
+
+      // Subtle warm corneal specular catchlight
+      const glint = new THREE.Mesh(new THREE.SphereGeometry(0.0014, 6, 6), glintMat);
+      glint.position.set(side * -0.0022, 0.0024, eyeRadius + 0.0004);
+      eyeGroup.add(glint);
+
+      // Concentric Spherical Upper Eyelid (uniformly spherical so rotation glides cleanly with zero clipping)
+      const lid = new THREE.Mesh(
+        new THREE.SphereGeometry(eyeRadius + 0.0012, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.54),
+        this.skinMat,
+      );
+      // Thin dark upper lash-line rim centered along the front (+Z) edge of the eyelid
+      const lashArc = new THREE.Mesh(
+        new THREE.TorusGeometry(eyeRadius + 0.0014, 0.00095, 6, 14, Math.PI * 0.72),
+        lashMat,
+      );
+      lashArc.rotation.set(Math.PI / 2, -Math.PI * 0.14, 0);
+      lashArc.position.y = -0.0012;
+      lid.add(lashArc);
+
+      lid.rotation.x = -0.44; // Calm, natural open resting angle
+      eyeGroup.add(lid);
+      if (side === -1) this.leftEyelid = lid;
+      else this.rightEyelid = lid;
+
+      // Subtle static lower eyelid fold hugging the lower rim of the eye
+      const lowerLid = new THREE.Mesh(
+        new THREE.SphereGeometry(
+          eyeRadius + 0.0011,
+          12,
+          8,
+          0,
+          Math.PI * 2,
+          Math.PI * 0.68,
+          Math.PI * 0.32,
+        ),
+        this.skinMat,
+      );
+      lowerLid.rotation.x = -0.18;
+      eyeGroup.add(lowerLid);
+
+      // Sculpted Gently Arched Eyebrow conforming to the brow ridge
+      const browCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(side * 0.013, 0.1445, 0.085),
+        new THREE.Vector3(side * 0.029, 0.1495, 0.0825),
+        new THREE.Vector3(side * 0.0445, 0.1455, 0.072),
+      ]);
+      const brow = new THREE.Mesh(
+        new THREE.TubeGeometry(browCurve, 8, this.config.gender === 'female' ? 0.0022 : 0.003, 6, false),
+        this.hairMat,
+      );
+      this.headMeshGroup.add(brow);
+
+      this.headMeshGroup.add(eyeGroup);
+    }
+
+    // Hair & Headwear mount inside headMeshGroup so Face Shape slider keeps perfect fit with zero clipping
+    this.headMeshGroup.add(this.hairHolder);
+    this.headMeshGroup.add(this.headwearHolder);
+
+    // --- Anatomical Forearms & Detailed Hands with 5 Fingers ---
+    const buildHand = (parent: THREE.Bone, side: -1 | 1) => {
+      const handGroup = new THREE.Group();
+      handGroup.position.set(0, -0.255, 0);
+
+      // Wrist + sculpted palm
+      const wrist = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.028, 0.04, 8), this.skinMat);
+      wrist.position.y = 0.01;
+      handGroup.add(wrist);
+
+      const palm = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.072, 0.028), this.skinMat);
+      palm.position.set(0, -0.04, 0.002);
+      palm.castShadow = true;
+      handGroup.add(palm);
+
+      if (!this.isRemoteLod) {
+        // 4 articulated finger silhouettes (index, middle, ring, pinky)
+        const fingerSpecs: Array<[number, number, number]> = [
+          [side * -0.023, 0.062, 0.0072],
+          [side * -0.007, 0.068, 0.0075],
+          [side * 0.009, 0.063, 0.0072],
+          [side * 0.024, 0.052, 0.0064],
+        ];
+        fingerSpecs.forEach(([fx, flen, frad]) => {
+          const finger = new THREE.Mesh(new THREE.CapsuleGeometry(frad, flen * 0.55, 4, 6), this.skinMat);
+          finger.position.set(fx, -0.078 - flen * 0.34, 0.004);
+          finger.rotation.x = -0.14; // Natural relaxed curve
+          handGroup.add(finger);
+        });
+
+        // Sculpted Thumb angled naturally
+        const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.008, 0.032, 4, 6), this.skinMat);
+        thumb.position.set(side * -0.04, -0.046, 0.014);
+        thumb.rotation.z = side * -0.52;
+        thumb.rotation.x = -0.22;
+        handGroup.add(thumb);
+      } else {
+        // Lighter LOD mitten silhouette for distant/remote players
+        const fingersLod = new THREE.Mesh(new THREE.CapsuleGeometry(0.024, 0.05, 4, 6), this.skinMat);
+        fingersLod.scale.set(1.25, 1.0, 0.55);
+        fingersLod.position.set(0, -0.095, 0.005);
+        handGroup.add(fingersLod);
+      }
+
+      parent.add(handGroup);
+    };
+
+    buildHand(leftForeArm, -1);
+    buildHand(rightForeArm, 1);
+
+    // Mount cloth holders directly onto skeleton bones so every garment moves with the skeleton
+    spine.add(this.torsoGarmentHolder);
+    hips.add(this.hipGarmentHolder);
+    leftUpperArm.add(this.leftUpperSleeveHolder);
+    leftForeArm.add(this.leftLowerSleeveHolder);
+    rightUpperArm.add(this.rightUpperSleeveHolder);
+    rightForeArm.add(this.rightLowerSleeveHolder);
+    leftThigh.add(this.leftLegClothHolder);
+    rightThigh.add(this.rightLegClothHolder);
+    leftFoot.add(this.leftFootHolder);
+    rightFoot.add(this.rightFootHolder);
+  }
+
+  private setupProceduralActions() {
+    if (!sharedClips) return;
+    this.actions = {};
+    (Object.keys(sharedClips) as AnimationStateName[]).forEach((name) => {
+      const action = this.mixer.clipAction(sharedClips![name]);
+      if (name === 'idle' || name === 'walk' || name === 'run') {
+        action.loop = THREE.LoopRepeat;
+      } else {
+        action.loop = THREE.LoopOnce;
+        action.clampWhenFinished = false;
+      }
+      this.actions[name] = action;
+    });
+    this.actions.idle?.play();
+    this.currentAnim = 'idle';
+  }
+
+  // ---------------------------------------------------------------------------
+  // 2. MATERIALS, PROPORTIONS, HAIR, MODEST OUTFITS & INDOOR/OUTDOOR FOOTWEAR
+  // ---------------------------------------------------------------------------
+  private applyMaterialsAndProportions() {
+    const c = this.config;
+    this.skinMat.color.set(c.skin);
+    this.lipMat.color.set(c.skin).lerp(_lipTint, 0.32);
+    this.irisMat.color.set(c.eyeColor);
+    this.hairMat.color.set(c.hairColor);
+    this.primaryClothMat.color.set(c.primaryColor);
+    this.secondaryClothMat.color.set(c.secondaryColor);
+    this.songketMat.color.set(c.secondaryColor);
+
+    const effectiveHeadwearColor =
+      c.headwear === 'telekung_hood' ? c.primaryColor : c.headwearColor;
+    this.headwearMat.color.set(effectiveHeadwearColor);
+    this.rigidHeadwearMat.color.set(effectiveHeadwearColor);
+
+    // Silk sheen vs Cotton matte finish
+    const isSilk = c.fabric === 'silk';
+    this.primaryClothMat.roughness = isSilk ? 0.44 : 0.88;
+    this.primaryClothMat.sheen = isSilk ? 0.85 : 0.16;
+    this.primaryClothMat.sheenRoughness = isSilk ? 0.32 : 0.72;
+    this.primaryClothMat.normalMap = isSilk ? sharedSilkNormal : sharedCottonNormal;
+    this.primaryClothMat.needsUpdate = true;
+
+    this.secondaryClothMat.roughness = isSilk ? 0.48 : 0.88;
+    this.secondaryClothMat.sheen = isSilk ? 0.72 : 0.14;
+    this.secondaryClothMat.normalMap = isSilk ? sharedSilkNormal : sharedCottonNormal;
+    this.secondaryClothMat.needsUpdate = true;
+
+    this.headwearMat.roughness = isSilk ? 0.46 : 0.82;
+    this.headwearMat.sheen = isSilk ? 0.75 : 0.2;
+    this.headwearMat.map = c.headwear === 'ghutrah' ? sharedGhutrahTex : null;
+    this.headwearMat.needsUpdate = true;
+
+    const isVelvetSongkok = c.headwear === 'songkok';
+    this.rigidHeadwearMat.roughness = isVelvetSongkok ? 0.9 : isSilk ? 0.48 : 0.82;
+    this.rigidHeadwearMat.sheen = isVelvetSongkok ? 0.28 : isSilk ? 0.68 : 0.2;
+    this.rigidHeadwearMat.normalMap = isSilk && !isVelvetSongkok ? sharedSilkNormal : sharedCottonNormal;
+    this.rigidHeadwearMat.map = c.headwear === 'ghutrah' ? sharedGhutrahTex : null;
+    this.rigidHeadwearMat.needsUpdate = true;
+
+    // Height & Build scaling (preserves 7.5-head natural stature)
+    const genderHeightFactor = c.gender === 'female' ? 0.955 : 1.0;
+    const hScale = c.height * genderHeightFactor;
+    const bScale = c.build;
+    this.characterScaleGroup.scale.set(bScale, hScale, bScale * 0.98 + 0.02);
+
+    // Subtle shoulder & hip anatomical framing
+    if (this.bones.LeftUpperArm && this.bones.RightUpperArm) {
+      const shoulderX = c.gender === 'female' ? 0.178 : 0.206;
+      this.bones.LeftUpperArm.position.x = -shoulderX;
+      this.bones.RightUpperArm.position.x = shoulderX;
+    }
+
+    // Face shape contour (slender -1 to fuller +1)
+    const faceWidth = 1.0 + c.faceShape * 0.11;
+    const faceDepth = 1.0 + c.faceShape * 0.05;
+    this.headMeshGroup.scale.set(faceWidth, 1.0, faceDepth);
+
+    // Apply faceShape & build to any uploaded GLB/VRM morph targets if present
+    this.applyCustomMorphTargets();
+
+    // Update name tag elevation for character height
+    if (this.nameSprite) {
+      this.nameSprite.position.y = 1.94 * hScale;
+    }
+  }
+
+  private clearGroup(group: THREE.Group) {
+    while (group.children.length > 0) {
+      const child = group.children[0];
+      group.remove(child);
+      child.traverse((obj) => {
+        if ((obj as THREE.Mesh).isMesh) {
+          (obj as THREE.Mesh).geometry?.dispose();
+        }
+      });
+    }
+  }
+
+  private rebuildHair() {
+    this.clearGroup(this.hairHolder);
+    const { hairStyle, headwear } = this.config;
+
+    // Respectfully tuck hair fully inside full-coverage female hijab/tudung/khimar/telekung & ghutrah
+    const fullyCovered =
+      headwear === 'tudung_bawal' ||
+      headwear === 'hijab_shawl' ||
+      headwear === 'khimar' ||
+      headwear === 'telekung_hood' ||
+      headwear === 'ghutrah';
+
+    if (hairStyle === 'none' || fullyCovered) return;
+
+    const seg = this.isRemoteLod ? 10 : 18;
+    const underHat = headwear === 'songkok' || headwear === 'kopiah' || headwear === 'serban';
+
+    // Open-front contoured scalp hair cap (leaves forehead & face 100% clear)
+    const cap = new THREE.Mesh(
+      new THREE.SphereGeometry(
+        underHat ? 0.08 : 0.083,
+        seg,
+        14,
+        0,
+        Math.PI * 2,
+        0,
+        Math.PI * (underHat ? 0.54 : 0.58),
+      ),
+      this.hairMat,
+    );
+    cap.scale.set(0.99, 1.08, 1.15);
+    cap.position.set(0, underHat ? 0.124 : 0.128, -0.01);
+    cap.rotation.x = -Math.PI / 2 + 0.38;
+    cap.castShadow = true;
+    this.hairHolder.add(cap);
+
+    // Subtle fitted sideburns / temple framing
+    for (const side of [-1, 1]) {
+      const temple = new THREE.Mesh(new THREE.CapsuleGeometry(0.0085, 0.032, 4, 6), this.hairMat);
+      temple.position.set(side * 0.072, 0.132, 0.014);
+      temple.rotation.x = 0.12;
+      this.hairHolder.add(temple);
+    }
+
+    if (hairStyle === 'parted' && !underHat) {
+      const sweep = new THREE.Mesh(new THREE.CapsuleGeometry(0.017, 0.072, 4, 8), this.hairMat);
+      sweep.position.set(0.014, 0.194, 0.044);
+      sweep.rotation.set(0.28, 0.16, 1.38);
+      this.hairHolder.add(sweep);
+    } else if (hairStyle === 'waves') {
+      // Open-front back-flowing hair drape (never clips front neck or cheeks)
+      const backDrape = new THREE.Mesh(
+        createLathe(
+          [
+            [0.088, -0.02],
+            [0.092, 0.055],
+            [0.084, 0.135],
+          ],
+          seg,
+          Math.PI * 0.36,
+          Math.PI * 1.28,
+        ),
+        this.hairMat,
+      );
+      backDrape.position.set(0, 0.0, -0.014);
+      backDrape.castShadow = true;
+      this.hairHolder.add(backDrape);
+    } else if (hairStyle === 'bun') {
+      const bun = new THREE.Mesh(new THREE.SphereGeometry(0.038, 12, 10), this.hairMat);
+      bun.position.set(0, 0.114, -0.104);
+      bun.castShadow = true;
+      this.hairHolder.add(bun);
+    }
+  }
+
+  private rebuildOutfitAndHeadwear() {
+    this.clearGroup(this.torsoGarmentHolder);
+    this.clearGroup(this.hipGarmentHolder);
+    this.clearGroup(this.leftUpperSleeveHolder);
+    this.clearGroup(this.leftLowerSleeveHolder);
+    this.clearGroup(this.rightUpperSleeveHolder);
+    this.clearGroup(this.rightLowerSleeveHolder);
+    this.clearGroup(this.leftLegClothHolder);
+    this.clearGroup(this.rightLegClothHolder);
+    this.clearGroup(this.headwearHolder);
+
+    const { outfit, headwear, gender } = this.config;
+    const seg = this.isRemoteLod ? 12 : 22;
+    const limbSeg = this.isRemoteLod ? 8 : 14;
+    const isFemale = gender === 'female';
+
+    // 1. Torso Garment (fitted on Spine bone, spans waist y=0 to shoulder y=0.45)
+    const chestW = isFemale ? 0.156 : 0.184;
+    const waistW = isFemale ? 0.132 : 0.152;
+    const torsoProfile: Array<[number, number]> =
+      outfit === 'telekung'
+        ? [
+            [0.24, -0.08], // flowing telekung cape hem
+            [0.22, 0.08],
+            [0.195, 0.24],
+            [0.17, 0.39],
+            [0.08, 0.455],
+          ]
+        : [
+            [waistW + 0.018, -0.04],
+            [waistW + 0.008, 0.08],
+            [chestW * 0.94, 0.22],
+            [chestW, 0.36],
+            [chestW * 0.82, 0.43],
+            [0.068, 0.455],
+          ];
+
+    const torsoMesh = new THREE.Mesh(createLathe(torsoProfile, seg), this.primaryClothMat);
+    torsoMesh.scale.set(1.06, 1.0, 0.78);
+    torsoMesh.castShadow = true;
+    torsoMesh.receiveShadow = true;
+    this.torsoGarmentHolder.add(torsoMesh);
+
+    // Modest Collar & Gold Placket / Embroidery Trim (aligned cleanly with anatomical neck)
+    if (outfit === 'baju_melayu' || outfit === 'kurta' || outfit === 'thobe') {
+      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.075, 0.038, 16), this.primaryClothMat);
+      collar.position.set(0, 0.465, -0.01);
+      this.torsoGarmentHolder.add(collar);
+
+      const trim = new THREE.Mesh(new THREE.TorusGeometry(0.069, 0.0045, 6, 18), this.goldMat);
+      trim.rotation.x = Math.PI / 2;
+      trim.position.set(0, 0.482, -0.01);
+      this.torsoGarmentHolder.add(trim);
+
+      const placket = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.145, 0.014), this.goldMat);
+      placket.position.set(0, 0.365, chestW * 0.76);
+      this.torsoGarmentHolder.add(placket);
+    } else if (outfit === 'shirt_trousers') {
+      const collar = new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.012, 6, 16), this.primaryClothMat);
+      collar.rotation.x = Math.PI / 2;
+      collar.position.set(0, 0.455, -0.01);
+      this.torsoGarmentHolder.add(collar);
+    } else if (outfit === 'abaya' || outfit === 'baju_kurung') {
+      // Subtle gilded modest neckline trim
+      const trim = new THREE.Mesh(new THREE.TorusGeometry(0.074, 0.0045, 6, 18), this.goldMat);
+      trim.rotation.x = Math.PI / 2;
+      trim.position.set(0, 0.455, -0.01);
+      this.torsoGarmentHolder.add(trim);
+    }
+
+    // 2. Full-Length Long Sleeves (skinned to Left/Right UpperArm & ForeArm)
+    const sleeveWide = outfit === 'abaya' || outfit === 'telekung' || outfit === 'baju_kurung' ? 1.24 : 1.0;
+    const upperSleeveGeo = createLathe(
+      [
+        [0.048 * sleeveWide, -0.29],
+        [0.056 * sleeveWide, -0.15],
+        [0.064 * sleeveWide, -0.02],
+        [0.05 * sleeveWide, 0.025],
+      ],
+      limbSeg,
+    );
+    const lowerSleeveGeo = createLathe(
+      [
+        [0.042 * sleeveWide, -0.24],
+        [0.045 * sleeveWide, -0.12],
+        [0.05 * sleeveWide, 0.01],
+      ],
+      limbSeg,
+    );
+
+    const buildSleeves = (upperH: THREE.Group, lowerH: THREE.Group) => {
+      const uMesh = new THREE.Mesh(upperSleeveGeo.clone(), this.primaryClothMat);
+      uMesh.castShadow = true;
+      upperH.add(uMesh);
+
+      const lMesh = new THREE.Mesh(lowerSleeveGeo.clone(), this.primaryClothMat);
+      lMesh.castShadow = true;
+      lowerH.add(lMesh);
+
+      // Subtle embroidered gold cuff on festive / formal outfits
+      if (outfit === 'baju_melayu' || outfit === 'abaya' || outfit === 'baju_kurung') {
+        const cuff = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.044 * sleeveWide, 0.044 * sleeveWide, 0.018, 12),
+          this.goldMat,
+        );
+        cuff.position.y = -0.228;
+        lowerH.add(cuff);
+      }
+    };
+    buildSleeves(this.leftUpperSleeveHolder, this.leftLowerSleeveHolder);
+    buildSleeves(this.rightUpperSleeveHolder, this.rightLowerSleeveHolder);
+    upperSleeveGeo.dispose();
+    lowerSleeveGeo.dispose();
+
+    // 3. Lower Garment — Skirts / Robes / Samping / Trousers (100% modest coverage)
+    const isFullSkirtOrRobe =
+      outfit === 'thobe' ||
+      outfit === 'abaya' ||
+      outfit === 'baju_kurung' ||
+      outfit === 'telekung' ||
+      outfit === 'tunic_skirt';
+
+    if (isFullSkirtOrRobe) {
+      // Flowing modest ankle-length robe or kain skirt attached to Hips with cloth sway
+      const robeMat =
+        outfit === 'baju_kurung' || outfit === 'tunic_skirt'
+          ? this.secondaryClothMat
+          : this.primaryClothMat;
+
+      const skirtGeo = createLathe(
+        [
+          [0.245, -0.82], // ankle hem with natural drape flare
+          [0.22, -0.58],
+          [0.195, -0.32],
+          [0.175, -0.08],
+          [0.158, 0.08],
+        ],
+        seg,
+      );
+      const skirtMesh = new THREE.Mesh(skirtGeo, robeMat);
+      skirtMesh.scale.set(1.04, 1.0, 0.84);
+      skirtMesh.castShadow = true;
+      skirtMesh.receiveShadow = true;
+      this.hipGarmentHolder.add(skirtMesh);
+
+      // Tunic/Baju Kurung/Telekung knee-length peplum over-tunic
+      if (outfit === 'baju_kurung' || outfit === 'tunic_skirt' || outfit === 'telekung') {
+        const tunicLen = outfit === 'telekung' ? -0.44 : -0.36;
+        const tunicGeo = createLathe(
+          [
+            [0.225, tunicLen],
+            [0.205, tunicLen * 0.5],
+            [0.168, 0.09],
+          ],
+          seg,
+        );
+        const tunic = new THREE.Mesh(tunicGeo, this.primaryClothMat);
+        tunic.scale.set(1.06, 1.0, 0.82);
+        tunic.castShadow = true;
+        this.hipGarmentHolder.add(tunic);
+      }
+
+      // Inner modest under-trouser legs so sitting/sujud postures never expose gaps
+      this.buildTrouserLegs(limbSeg, robeMat);
+    } else {
+      // Men's Baju Melayu (with Songket Samping), Kurta, or Plain Shirt & Trousers
+      const trouserMat =
+        outfit === 'baju_melayu' ? this.primaryClothMat : this.secondaryClothMat;
+
+      const pelvis = new THREE.Mesh(
+        createLathe(
+          [
+            [0.162, -0.14],
+            [0.168, -0.02],
+            [0.158, 0.1],
+          ],
+          seg,
+        ),
+        trouserMat,
+      );
+      pelvis.scale.set(1.05, 1.0, 0.82);
+      pelvis.castShadow = true;
+      this.hipGarmentHolder.add(pelvis);
+
+      // Baju Melayu woven gold-threaded Samping OR Kurta long tunic hem
+      if (outfit === 'baju_melayu') {
+        const samping = new THREE.Mesh(
+          createLathe(
+            [
+              [0.198, -0.36],
+              [0.19, -0.16],
+              [0.175, 0.06],
+            ],
+            seg,
+          ),
+          this.songketMat,
+        );
+        samping.scale.set(1.06, 1.0, 0.84);
+        samping.castShadow = true;
+        this.hipGarmentHolder.add(samping);
+      } else if (outfit === 'kurta') {
+        const kurtaHem = new THREE.Mesh(
+          createLathe(
+            [
+              [0.196, -0.34],
+              [0.184, -0.14],
+              [0.166, 0.08],
+            ],
+            seg,
+          ),
+          this.primaryClothMat,
+        );
+        kurtaHem.scale.set(1.06, 1.0, 0.83);
+        kurtaHem.castShadow = true;
+        this.hipGarmentHolder.add(kurtaHem);
+      }
+
+      this.buildTrouserLegs(limbSeg, trouserMat);
+    }
+
+    // 4. Headwear (Songkok, Kopiah, Ghutrah, Serban, Tudung Bawal, Hijab Shawl, Khimar, Telekung Hood)
+    this.buildHeadwear(headwear, seg);
+  }
+
+  private buildTrouserLegs(limbSeg: number, mat: THREE.Material) {
+    const thighGeo = createLathe(
+      [
+        [0.064, -0.43],
+        [0.074, -0.22],
+        [0.088, 0.0],
+      ],
+      limbSeg,
+    );
+    const shinGeo = createLathe(
+      [
+        [0.054, -0.4],
+        [0.06, -0.2],
+        [0.065, 0.02],
+      ],
+      limbSeg,
+    );
+
+    const lt = new THREE.Mesh(thighGeo, mat);
+    lt.castShadow = true;
+    this.leftLegClothHolder.add(lt);
+
+    const rt = new THREE.Mesh(thighGeo.clone(), mat);
+    rt.castShadow = true;
+    this.rightLegClothHolder.add(rt);
+
+    // Mount lower trouser cuffs on Shin bones
+    const clearOldShins = (shinBone: THREE.Bone) => {
+      const old = shinBone.getObjectByName('ShinCloth');
+      if (old) {
+        shinBone.remove(old);
+        (old as THREE.Mesh).geometry?.dispose();
+      }
+    };
+    if (this.bones.LeftShin && this.bones.RightShin) {
+      clearOldShins(this.bones.LeftShin);
+      clearOldShins(this.bones.RightShin);
+
+      const ls = new THREE.Mesh(shinGeo, mat);
+      ls.name = 'ShinCloth';
+      ls.castShadow = true;
+      this.bones.LeftShin.add(ls);
+
+      const rs = new THREE.Mesh(shinGeo.clone(), mat);
+      rs.name = 'ShinCloth';
+      rs.castShadow = true;
+      this.bones.RightShin.add(rs);
+    }
+  }
+
+  private buildHeadwear(headwear: AvatarConfig['headwear'], seg: number) {
+    if (headwear === 'none') return;
+
+    if (headwear === 'songkok') {
+      // Classic structured velvet Malay Songkok (oval tapered boat cap — zero wobble)
+      const body = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.078, 0.085, 0.096, seg),
+        this.rigidHeadwearMat,
+      );
+      body.scale.set(1.0, 1.0, 1.2);
+      body.position.set(0, 0.214, -0.008);
+      body.rotation.x = -0.05;
+      body.castShadow = true;
+      this.headwearHolder.add(body);
+    } else if (headwear === 'kopiah') {
+      // Structured embroidered Kopiah / Kufi cap (zero wobble)
+      const cap = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.079, 0.084, 0.064, seg),
+        this.rigidHeadwearMat,
+      );
+      cap.scale.set(1.0, 1.0, 1.14);
+      cap.position.set(0, 0.198, -0.008);
+      cap.rotation.x = -0.04;
+      cap.castShadow = true;
+      this.headwearHolder.add(cap);
+
+      const topDome = new THREE.Mesh(
+        new THREE.SphereGeometry(0.079, seg, 8, 0, Math.PI * 2, 0, Math.PI * 0.5),
+        this.rigidHeadwearMat,
+      );
+      topDome.scale.set(1.0, 0.28, 1.14);
+      topDome.position.set(0, 0.228, -0.009);
+      this.headwearHolder.add(topDome);
+
+      const trim = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.085, 0.085, 0.012, seg),
+        this.goldMat,
+      );
+      trim.scale.set(1.0, 1.0, 1.14);
+      trim.position.set(0, 0.172, -0.007);
+      trim.rotation.x = -0.04;
+      this.headwearHolder.add(trim);
+    } else if (headwear === 'ghutrah') {
+      // Arab Ghutrah: open-front rear skull hood + open-front shoulder drape + black Agal cord
+      const hood = new THREE.Mesh(
+        new THREE.SphereGeometry(0.094, seg, 14, 0, Math.PI * 2, 0, Math.PI * 0.56),
+        this.rigidHeadwearMat,
+      );
+      hood.scale.set(1.02, 1.12, 1.1);
+      hood.position.set(0, 0.128, -0.012);
+      hood.rotation.x = -Math.PI / 2 + 0.16;
+      hood.castShadow = true;
+      this.headwearHolder.add(hood);
+
+      // Open-front flowing shoulder drape (phi leaves front face & neck 100% open!)
+      const drape = new THREE.Mesh(
+        createLathe(
+          [
+            [0.188, -0.22],
+            [0.142, -0.06],
+            [0.098, 0.12],
+          ],
+          seg,
+          Math.PI * 0.34,
+          Math.PI * 1.32,
+        ),
+        this.headwearMat,
+      );
+      drape.position.set(0, 0.005, -0.014);
+      drape.castShadow = true;
+      this.headwearHolder.add(drape);
+
+      // Double black Agal cord rings seated cleanly atop crown
+      for (const yOff of [0.194, 0.21]) {
+        const agal = new THREE.Mesh(new THREE.TorusGeometry(0.086, 0.0105, 8, seg), this.agalMat);
+        agal.rotation.x = Math.PI / 2 + 0.12;
+        agal.scale.set(1.0, 1.12, 1.0);
+        agal.position.set(0, yOff, -0.01);
+        this.headwearHolder.add(agal);
+      }
+    } else if (headwear === 'serban') {
+      // Structured multi-fold traditional Serban / Turban (rigid folds + gentle flowing tail)
+      const wrap1 = new THREE.Mesh(
+        new THREE.TorusGeometry(0.084, 0.03, 10, seg),
+        this.rigidHeadwearMat,
+      );
+      wrap1.rotation.x = Math.PI / 2 + 0.06;
+      wrap1.scale.set(1.0, 1.14, 1.0);
+      wrap1.position.set(0, 0.194, -0.009);
+      wrap1.castShadow = true;
+      this.headwearHolder.add(wrap1);
+
+      const wrap2 = new THREE.Mesh(
+        new THREE.TorusGeometry(0.074, 0.026, 10, seg),
+        this.rigidHeadwearMat,
+      );
+      wrap2.rotation.x = Math.PI / 2 - 0.1;
+      wrap2.scale.set(1.0, 1.1, 1.0);
+      wrap2.position.set(0, 0.224, -0.011);
+      this.headwearHolder.add(wrap2);
+
+      const crown = new THREE.Mesh(
+        new THREE.SphereGeometry(0.076, 14, 10),
+        this.rigidHeadwearMat,
+      );
+      crown.scale.set(1.0, 0.85, 1.12);
+      crown.position.set(0, 0.21, -0.01);
+      this.headwearHolder.add(crown);
+
+      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.22, 0.014), this.headwearMat);
+      tail.position.set(0.072, 0.075, -0.088);
+      tail.rotation.z = -0.14;
+      tail.rotation.y = 0.22;
+      this.headwearHolder.add(tail);
+    } else {
+      // Female modest hijab / tudung bawal / hijab shawl / khimar / telekung hood
+      const rigidVeilMat = this.rigidHeadwearMat;
+      const drapeVeilMat = headwear === 'telekung_hood' ? this.primaryClothMat : this.headwearMat;
+
+      // Open-front tailored hijab hood: pole points rearward (-Z) so the circular opening
+      // cleanly frames the face oval with ZERO forehead, cheek, or eye clipping!
+      const hood = new THREE.Mesh(
+        new THREE.SphereGeometry(0.09, seg, 16, 0, Math.PI * 2, 0, Math.PI * 0.56),
+        rigidVeilMat,
+      );
+      hood.scale.set(1.02, 1.13, 1.12);
+      hood.position.set(0, 0.123, -0.012);
+      hood.rotation.x = -Math.PI / 2 + 0.07;
+      hood.castShadow = true;
+      this.headwearHolder.add(hood);
+
+      // Soft tailored face-framing awning rim around the face opening
+      const faceFrame = new THREE.Mesh(
+        new THREE.TorusGeometry(0.082, 0.0095, 8, seg),
+        rigidVeilMat,
+      );
+      faceFrame.scale.set(0.94, 1.14, 0.72);
+      faceFrame.position.set(0, 0.118, 0.044);
+      faceFrame.rotation.x = 0.07;
+      this.headwearHolder.add(faceFrame);
+
+      // Modest under-chin & neck wrap (sits cleanly below chin y=0.012 so mouth/chin stay clear)
+      const neckWrap = new THREE.Mesh(
+        createLathe(
+          [
+            [0.132, -0.11],
+            [0.084, -0.025],
+            [0.068, 0.016],
+          ],
+          seg,
+        ),
+        rigidVeilMat,
+      );
+      neckWrap.position.set(0, 0.0, -0.014);
+      this.headwearHolder.add(neckWrap);
+
+      // Chest & shoulder modest flowing drape (longer for Khimar & Telekung)
+      const drapeLen =
+        headwear === 'telekung_hood'
+          ? -0.42
+          : headwear === 'khimar'
+            ? -0.34
+            : headwear === 'hijab_shawl'
+              ? -0.24
+              : -0.2;
+      const drapeRadius = headwear === 'telekung_hood' || headwear === 'khimar' ? 0.235 : 0.195;
+
+      const chestDrape = new THREE.Mesh(
+        createLathe(
+          [
+            [drapeRadius, drapeLen],
+            [drapeRadius * 0.88, drapeLen * 0.45],
+            [0.112, -0.02],
+          ],
+          seg,
+        ),
+        drapeVeilMat,
+      );
+      chestDrape.scale.set(1.06, 1.0, 0.85);
+      chestDrape.position.set(0, -0.025, -0.008);
+      chestDrape.castShadow = true;
+      this.headwearHolder.add(chestDrape);
+
+      // Delicate gold hijab pin neatly tucked under chin for bawal/shawl
+      if (headwear === 'tudung_bawal' || headwear === 'hijab_shawl') {
+        const pin = new THREE.Mesh(new THREE.SphereGeometry(0.0075, 8, 8), this.goldMat);
+        pin.position.set(0, 0.01, 0.056);
+        this.headwearHolder.add(pin);
+      }
+    }
+  }
+
+  /**
+   * Switches footwear dynamically: bare feet or socks inside prayer hall;
+   * modest leather sandals only when outside on the courtyard!
+   */
+  private rebuildFootwear() {
+    this.clearGroup(this.leftFootHolder);
+    this.clearGroup(this.rightFootHolder);
+
+    const useSocks = !this.isOutdoors && this.config.indoorFootwear === 'socks';
+    const footMat = useSocks ? this.sockMat : this.skinMat;
+
+    const buildSingleFoot = (holder: THREE.Group) => {
+      // Sculpted anatomical foot (heel + instep + rounded forefoot)
+      const sole = new THREE.Mesh(new THREE.CapsuleGeometry(0.034, 0.12, 4, 8), footMat);
+      sole.rotation.x = Math.PI / 2;
+      sole.scale.set(1.15, 1.0, 0.68);
+      sole.position.set(0, -0.012, 0.048);
+      sole.castShadow = true;
+      holder.add(sole);
+
+      if (this.isOutdoors) {
+        // Modest leather sandal sole + crossed instep strap (shown outdoors only)
+        const sandalSole = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.018, 0.215), this.sandalMat);
+        sandalSole.position.set(0, -0.032, 0.05);
+        sandalSole.castShadow = true;
+        holder.add(sandalSole);
+
+        const strap = new THREE.Mesh(new THREE.TorusGeometry(0.044, 0.009, 6, 14, Math.PI), this.sandalMat);
+        strap.position.set(0, -0.015, 0.068);
+        holder.add(strap);
+      }
+    };
+
+    buildSingleFoot(this.leftFootHolder);
+    buildSingleFoot(this.rightFootHolder);
+  }
+
+  // ---------------------------------------------------------------------------
+  // 3. BOY / GIRL GLB CHARACTER LOADER (with AnimationMixer + Procedural Fallback)
+  // ---------------------------------------------------------------------------
+  public async loadCharacterGLB(
+    slot: 'male' | 'female',
+    source: File | string,
+  ): Promise<CustomCharacterStatus> {
+    let buffer: ArrayBuffer;
+    let fileName: string;
+
+    if (typeof source === 'string') {
+      const resp = await fetch(source);
+      if (!resp.ok) throw new Error(`Failed to fetch ${source}`);
+      buffer = await resp.arrayBuffer();
+      fileName = source.split('/').pop() || (slot === 'male' ? 'boy.glb' : 'girl.glb');
+    } else {
+      buffer = await source.arrayBuffer();
+      fileName = source.name;
+    }
+
+    // Validate parse before committing so broken files never corrupt active avatar
+    await this.parseGlbBuffer(buffer.slice(0));
+
+    if (slot === 'male') {
+      this.boyGlbAsset = { fileName, buffer };
+    } else {
+      this.girlGlbAsset = { fileName, buffer };
+    }
+
+    await this.syncActiveCharacterModel();
+    return this.getCustomCharacterStatus();
+  }
+
+  public clearCharacterGLB(slot: 'male' | 'female'): CustomCharacterStatus {
+    if (slot === 'male') this.boyGlbAsset = null;
+    else this.girlGlbAsset = null;
+    void this.syncActiveCharacterModel();
+    return this.getCustomCharacterStatus();
+  }
+
+  public getCustomCharacterStatus(): CustomCharacterStatus {
+    return {
+      boyFileName: this.boyGlbAsset?.fileName ?? null,
+      girlFileName: this.girlGlbAsset?.fileName ?? null,
+      activeSource: this.activeGlbSource,
+      triangleCount: this.customTriangleCount,
+      hasSkeleton: this.customHasSkeleton,
+      hasEmbeddedAnimations: this.customHasEmbeddedAnims,
+    };
+  }
+
+  private parseGlbBuffer(
+    buffer: ArrayBuffer,
+  ): Promise<{ scene: THREE.Group; animations: THREE.AnimationClip[] }> {
+    const loader = new GLTFLoader();
+    return new Promise((resolve, reject) => {
+      loader.parse(buffer, '', (res) => resolve(res), (err) => reject(err));
+    });
+  }
+
+  /**
+   * Resolves which character model should be active for the current gender:
+   *  - Boy selected: uses boy.glb if uploaded, else procedural Boy.
+   *  - Girl selected: uses girl.glb if uploaded; if missing & boy.glb is present,
+   *    adapts boy.glb's proportions & style as a modest female base; else procedural Girl.
+   */
+  private async syncActiveCharacterModel(): Promise<void> {
+    const isFemale = this.config.gender === 'female';
+    let assetToLoad: StoredGlbAsset | null = null;
+    let nextSource: CustomCharacterStatus['activeSource'] = 'procedural';
+
+    if (isFemale) {
+      if (this.girlGlbAsset) {
+        assetToLoad = this.girlGlbAsset;
+        nextSource = 'girl_glb';
+      } else if (this.boyGlbAsset) {
+        assetToLoad = this.boyGlbAsset;
+        nextSource = 'girl_from_boy_glb';
+      }
+    } else if (this.boyGlbAsset) {
+      assetToLoad = this.boyGlbAsset;
+      nextSource = 'boy_glb';
+    }
+
+    if (!assetToLoad) {
+      this.restoreProceduralAvatar();
+      return;
+    }
+
+    const gltf = await this.parseGlbBuffer(assetToLoad.buffer.slice(0));
+    this.mountCustomGlbScene(gltf.scene, gltf.animations, nextSource);
+  }
+
+  private mountCustomGlbScene(
+    model: THREE.Group,
+    animations: THREE.AnimationClip[],
+    sourceKind: CustomCharacterStatus['activeSource'],
+  ) {
+    this.disposeCustomModel();
+
+    model.name = `CustomCharacter_${sourceKind}`;
+
+    // Normalize uploaded character to realistic human stature grounded flush at y = 0
+    const targetHeight = sourceKind === 'girl_from_boy_glb' ? 1.63 : this.config.gender === 'female' ? 1.64 : 1.72;
+    const box = new THREE.Box3().setFromObject(model);
+    const size = box.getSize(new THREE.Vector3());
+    const uniformScale = targetHeight / Math.max(size.y, 0.001);
+
+    if (sourceKind === 'girl_from_boy_glb') {
+      // Slightly gentler female silhouette proportions using the male model's art style
+      model.scale.set(uniformScale * 0.94, uniformScale, uniformScale * 0.95);
+    } else {
+      model.scale.setScalar(uniformScale);
+    }
+    model.updateMatrixWorld(true);
+
+    const scaledBox = new THREE.Box3().setFromObject(model);
+    const center = scaledBox.getCenter(new THREE.Vector3());
+    model.position.x -= center.x;
+    model.position.z -= center.z;
+    model.position.y -= scaledBox.min.y;
+    this.customRestY = model.position.y;
+
+    this.morphMeshes = [];
+    this.customClothMaterials = [];
+    this.customPartRig = {};
+    this.customTriangleCount = 0;
+    this.customHasSkeleton = false;
+    this.headBone = null;
+    this.neckBone = null;
+
+    const recordPart = (key: keyof CustomPartRig, obj: THREE.Object3D) => {
+      if (this.customPartRig[key]) return;
+      this.customPartRig[key] = {
+        obj,
+        restQuat: obj.quaternion.clone(),
+        restPos: obj.position.clone(),
+      };
+    };
+
+    const skinOrFacePattern = /skin|face|head|eye|iris|cornea|lash|brow|lip|mouth|teeth|tongue|hair|scalp|beard|ear|nose|hand|finger|nail|body/i;
+    const clothHintPattern = /shirt|top|torso|jacket|coat|vest|cloth|garment|dress|robe|jubah|kurta|baju|pant|trouser|jean|skirt|sleeve|shoe|boot|sock|hat|cap|hood|fabric|outfit|wear/i;
+
+    const fallbackMeshMats: TintedClothMaterial[] = [];
+
+    model.traverse((child) => {
+      const name = child.name || '';
+
+      if ((child as THREE.Bone).isBone || (child as THREE.SkinnedMesh).isSkinnedMesh) {
+        this.customHasSkeleton = true;
+      }
+
+      // Discover bones OR named hierarchy parts for procedural fallback animation
+      const isAnimNode = (child as THREE.Bone).isBone || child.children.length > 0 || (child as THREE.Mesh).isMesh;
+      if (isAnimNode && name) {
+        if (/hips|pelvis/i.test(name)) recordPart('hips', child);
+        else if (/spine|chest|torso|upperbody/i.test(name)) recordPart('spine', child);
+        else if (/neck/i.test(name)) {
+          recordPart('neck', child);
+          this.neckBone = child;
+        } else if (/head/i.test(name) && !/top|end|wear|hair/i.test(name)) {
+          recordPart('head', child);
+          this.headBone = child;
+        } else if (/(left|l_|_l|l\.).*(forearm|lowerarm|elbow)/i.test(name)) recordPart('leftForeArm', child);
+        else if (/(right|r_|_r|r\.).*(forearm|lowerarm|elbow)/i.test(name)) recordPart('rightForeArm', child);
+        else if (/(left|l_|_l|l\.).*(arm|shoulder|upperarm)/i.test(name)) recordPart('leftArm', child);
+        else if (/(right|r_|_r|r\.).*(arm|shoulder|upperarm)/i.test(name)) recordPart('rightArm', child);
+        else if (/(left|l_|_l|l\.).*(upleg|thigh|hip)/i.test(name)) recordPart('leftUpLeg', child);
+        else if (/(right|r_|_r|r\.).*(upleg|thigh|hip)/i.test(name)) recordPart('rightUpLeg', child);
+        else if (/(left|l_|_l|l\.).*(leg|shin|calf|knee)/i.test(name)) recordPart('leftLeg', child);
+        else if (/(right|r_|_r|r\.).*(leg|shin|calf|knee)/i.test(name)) recordPart('rightLeg', child);
+      }
+
+      if ((child as THREE.Mesh).isMesh) {
+        const mesh = child as THREE.Mesh;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+
+        const geom = mesh.geometry;
+        if (geom) {
+          if (geom.index) this.customTriangleCount += Math.round(geom.index.count / 3);
+          else if (geom.attributes.position) {
+            this.customTriangleCount += Math.round(geom.attributes.position.count / 3);
+          }
+        }
+
+        if (mesh.morphTargetDictionary && mesh.morphTargetInfluences) {
+          this.morphMeshes.push(mesh);
+        }
+
+        // Preserve face & skin textures; identify clothing materials for clean colour tinting
+        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        mats.forEach((m) => {
+          if (!m || !(m as THREE.MeshStandardMaterial).isMeshStandardMaterial) return;
+          const std = m as THREE.MeshStandardMaterial;
+          std.envMapIntensity = 0.85;
+
+          const combinedName = `${name} ${std.name || ''}`;
+          const isSkinOrFace = skinOrFacePattern.test(combinedName);
+          const isExplicitCloth = clothHintPattern.test(combinedName);
+
+          if (isExplicitCloth && !isSkinOrFace) {
+            if (!this.customClothMaterials.some((e) => e.material === std)) {
+              this.customClothMaterials.push({
+                material: std,
+                originalColor: std.color.clone(),
+              });
+            }
+          } else if (!isSkinOrFace && !std.map) {
+            if (!fallbackMeshMats.some((e) => e.material === std)) {
+              fallbackMeshMats.push({
+                material: std,
+                originalColor: std.color.clone(),
+              });
+            }
+          }
+        });
+      }
+    });
+
+    if (this.customClothMaterials.length === 0 && fallbackMeshMats.length > 0) {
+      this.customClothMaterials = fallbackMeshMats;
+    }
+
+    this.customModelRoot = model;
+    this.activeGlbSource = sourceKind;
+    this.proceduralRoot.visible = false;
+    this.hasAppliedLook = false;
+    this.lookYaw = 0;
+    this.lookPitch = 0;
+    this.characterScaleGroup.add(model);
+
+    // Mount separate modest headwear / veil holder on the GLB's head bone or crown anchor
+    this.attachCustomHeadwearAnchor(model, targetHeight);
+    this.rebuildCustomHeadwear();
+    this.applyCustomClothingTint();
+
+    // Bind AnimationMixer if the uploaded GLB ships with skeletal clips
+    this.mixer.stopAllAction();
+    this.mixer = new THREE.AnimationMixer(model);
+    this.actions = {};
+    this.customHasEmbeddedAnims = animations.length > 0;
+
+    if (animations.length > 0) {
+      const names: AnimationStateName[] = [
+        'idle',
+        'walk',
+        'run',
+        'wave',
+        'doa',
+        'sitting',
+        'qiyam',
+        'ruku',
+        'sujud',
+        'salam',
+        'clap',
+      ];
+      names.forEach((n) => {
+        const clip = matchExternalClip(animations, n);
+        if (clip) {
+          const action = this.mixer.clipAction(clip);
+          action.loop = n === 'idle' || n === 'walk' || n === 'run' ? THREE.LoopRepeat : THREE.LoopOnce;
+          this.actions[n] = action;
+        }
+      });
+      this.actions.idle?.play();
+    }
+    this.currentAnim = 'idle';
+  }
+
+  private attachCustomHeadwearAnchor(model: THREE.Group, targetHeight: number) {
+    this.clearGroup(this.customHeadwearHolder);
+    if (this.customHeadwearHolder.parent) {
+      this.customHeadwearHolder.parent.remove(this.customHeadwearHolder);
+    }
+
+    if (this.headBone) {
+      this.headBone.updateWorldMatrix(true, false);
+      const worldScale = new THREE.Vector3();
+      this.headBone.getWorldScale(worldScale);
+      const invS = 1 / Math.max(0.01, worldScale.y);
+      this.customHeadwearHolder.scale.setScalar(invS);
+      this.customHeadwearHolder.position.set(0, 0, 0);
+      this.headBone.add(this.customHeadwearHolder);
+    } else {
+      // Unrigged GLB: attach headwear neatly at crown position (~85% of stature)
+      const invS = 1 / Math.max(0.01, model.scale.y);
+      this.customHeadwearHolder.scale.setScalar(invS);
+      this.customHeadwearHolder.position.set(0, (targetHeight * 0.855) * invS, 0);
+      model.add(this.customHeadwearHolder);
+    }
+  }
+
+  private rebuildCustomHeadwear() {
+    if (!this.customModelRoot) return;
+    this.clearGroup(this.customHeadwearHolder);
+    const savedHolder = this.headwearHolder;
+    this.headwearHolder = this.customHeadwearHolder;
+    this.buildHeadwear(this.config.headwear, 18);
+    this.headwearHolder = savedHolder;
+  }
+
+  private applyCustomClothingTint() {
+    if (!this.customModelRoot || this.customClothMaterials.length === 0) return;
+    _tintTarget.set(this.config.primaryColor);
+    for (const entry of this.customClothMaterials) {
+      // Blend toward user's chosen garment colour while preserving original shading richness
+      entry.material.color.copy(entry.originalColor).lerp(_tintTarget, 0.72);
+      entry.material.needsUpdate = true;
+    }
+  }
+
+  /**
+   * Procedural animation fallback for uploaded GLB characters lacking embedded
+   * animations or a skeleton (e.g. static Sketchfab models): drives breathing,
+   * walking arm/leg swing, and all 8 emotes smoothly from bind-pose rest transforms.
+   */
+  private applyCustomProceduralPose(dt: number, moveSpeed: number) {
+    if (!this.customModelRoot) return;
+    const state: AnimationStateName = this.activeEmote ?? (moveSpeed > 4.6 ? 'run' : moveSpeed > 0.12 ? 'walk' : 'idle');
+
+    // If the GLB has a real embedded AnimationClip for this state, let AnimationMixer drive it!
+    if (this.actions[state]) return;
+
+    this.customIdleTime += dt;
+    const rig = this.customPartRig;
+
+    const setPartEuler = (part: ProceduralPartRef | undefined, rx: number, ry: number, rz: number) => {
+      if (!part) return;
+      _procQuat.setFromEuler(_procEuler.set(rx, ry, rz, 'XYZ'));
+      part.obj.quaternion.copy(part.restQuat).multiply(_procQuat);
+    };
+
+    // Reset discovered parts to clean rest pose before applying procedural frame
+    (Object.values(rig) as Array<ProceduralPartRef | undefined>).forEach((p) => {
+      if (p) {
+        p.obj.quaternion.copy(p.restQuat);
+        p.obj.position.copy(p.restPos);
+      }
+    });
+
+    const breath = Math.sin(this.customIdleTime * 2.1);
+    let bodyYOffset = breath * 0.008;
+    let bodyPitch = 0;
+    let bodyYawOffset = 0;
+
+    if (state === 'walk' || state === 'run') {
+      const freq = state === 'run' ? 11.5 : 7.2;
+      this.customWalkPhase += dt * freq;
+      const swing = Math.sin(this.customWalkPhase) * (state === 'run' ? 0.62 : 0.42);
+      const bob = Math.abs(Math.cos(this.customWalkPhase)) * (state === 'run' ? 0.045 : 0.025);
+      bodyYOffset = bob;
+      bodyPitch = state === 'run' ? 0.1 : 0.04;
+
+      setPartEuler(rig.leftUpLeg, swing, 0, 0);
+      setPartEuler(rig.rightUpLeg, -swing, 0, 0);
+      setPartEuler(rig.leftLeg, Math.max(0, -swing * 0.7), 0, 0);
+      setPartEuler(rig.rightLeg, Math.max(0, swing * 0.7), 0, 0);
+      setPartEuler(rig.leftArm, -swing * 0.75, 0, 0.06);
+      setPartEuler(rig.rightArm, swing * 0.75, 0, -0.06);
+      setPartEuler(rig.spine, 0.04, Math.sin(this.customWalkPhase) * 0.06, 0);
+    } else if (state === 'idle') {
+      setPartEuler(rig.spine, breath * 0.022, Math.sin(this.customIdleTime * 0.7) * 0.03, 0);
+      setPartEuler(rig.leftArm, 0.04 + breath * 0.02, 0, 0.08);
+      setPartEuler(rig.rightArm, 0.04 + breath * 0.02, 0, -0.08);
+    } else {
+      const p = Math.min(1, this.emoteElapsed / Math.max(0.1, this.emoteDuration));
+      const env = Math.sin(p * Math.PI);
+
+      if (state === 'wave') {
+        const wag = Math.sin(this.emoteElapsed * 11) * 0.35 * env;
+        setPartEuler(rig.rightArm, -2.3 * env, 0, -0.45 * env + wag * 0.4);
+        setPartEuler(rig.rightForeArm, -0.5 * env, 0, wag);
+        setPartEuler(rig.spine, 0, -0.08 * env, -0.05 * env);
+        bodyYawOffset = Math.sin(this.emoteElapsed * 4) * 0.04 * env;
+      } else if (state === 'doa') {
+        setPartEuler(rig.leftArm, -0.82 * env, 0.25 * env, 0.12 * env);
+        setPartEuler(rig.rightArm, -0.82 * env, -0.25 * env, -0.12 * env);
+        setPartEuler(rig.leftForeArm, -0.78 * env, 0, 0);
+        setPartEuler(rig.rightForeArm, -0.78 * env, 0, 0);
+        setPartEuler(rig.spine, 0.08 * env, 0, 0);
+        setPartEuler(rig.head, 0.18 * env, 0, 0);
+        bodyPitch = 0.06 * env;
+      } else if (state === 'qiyam') {
+        setPartEuler(rig.leftArm, -0.55 * env, 0.38 * env, 0.18 * env);
+        setPartEuler(rig.rightArm, -0.6 * env, -0.38 * env, -0.18 * env);
+        setPartEuler(rig.leftForeArm, -0.9 * env, 0, 0);
+        setPartEuler(rig.rightForeArm, -0.95 * env, 0, 0);
+        setPartEuler(rig.head, 0.12 * env, 0, 0);
+      } else if (state === 'ruku') {
+        setPartEuler(rig.spine, 1.18 * env, 0, 0);
+        setPartEuler(rig.leftArm, -0.95 * env, 0, 0);
+        setPartEuler(rig.rightArm, -0.95 * env, 0, 0);
+        if (!rig.spine) bodyPitch = 0.72 * env;
+      } else if (state === 'sujud') {
+        bodyYOffset = -0.52 * env;
+        setPartEuler(rig.spine, 1.25 * env, 0, 0);
+        setPartEuler(rig.leftUpLeg, -1.35 * env, 0, 0);
+        setPartEuler(rig.rightUpLeg, -1.35 * env, 0, 0);
+        setPartEuler(rig.leftLeg, 1.9 * env, 0, 0);
+        setPartEuler(rig.rightLeg, 1.9 * env, 0, 0);
+        setPartEuler(rig.leftArm, -1.2 * env, 0, 0.15 * env);
+        setPartEuler(rig.rightArm, -1.2 * env, 0, -0.15 * env);
+        if (!rig.spine) bodyPitch = 0.95 * env;
+      } else if (state === 'sitting') {
+        bodyYOffset = -0.45 * env;
+        setPartEuler(rig.leftUpLeg, -1.3 * env, 0, 0);
+        setPartEuler(rig.rightUpLeg, -1.3 * env, 0, 0);
+        setPartEuler(rig.leftLeg, 2.0 * env, 0, 0);
+        setPartEuler(rig.rightLeg, 2.0 * env, 0, 0);
+        setPartEuler(rig.leftArm, -0.45 * env, 0.15 * env, 0);
+        setPartEuler(rig.rightArm, -0.45 * env, -0.15 * env, 0);
+      } else if (state === 'salam') {
+        const turn = p < 0.5 ? Math.sin(p * 2 * Math.PI) * -0.75 : Math.sin((p - 0.5) * 2 * Math.PI) * 0.75;
+        setPartEuler(rig.head, 0, turn, 0);
+        setPartEuler(rig.spine, 0, turn * 0.25, 0);
+        if (!rig.head) bodyYawOffset = turn * 0.55;
+      } else if (state === 'clap') {
+        const clapOsc = Math.abs(Math.sin(this.emoteElapsed * 10)) * env;
+        setPartEuler(rig.leftArm, -0.82 * env, 0.35 * env + clapOsc * 0.22, 0.1 * env);
+        setPartEuler(rig.rightArm, -0.82 * env, -0.35 * env - clapOsc * 0.22, -0.1 * env);
+        setPartEuler(rig.leftForeArm, -0.8 * env, 0, 0);
+        setPartEuler(rig.rightForeArm, -0.8 * env, 0, 0);
+        bodyYOffset = clapOsc * 0.02;
+      }
+    }
+
+    this.customModelRoot.position.y = this.customRestY + bodyYOffset;
+    this.customModelRoot.rotation.x = bodyPitch;
+    this.customModelRoot.rotation.y = bodyYawOffset;
+  }
+
+  public restoreProceduralAvatar() {
+    this.disposeCustomModel();
+    this.activeGlbSource = 'procedural';
+    this.customTriangleCount = 0;
+    this.customHasSkeleton = false;
+    this.customHasEmbeddedAnims = false;
+    this.proceduralRoot.visible = true;
+    this.headBone = this.bones.Head;
+    this.neckBone = this.bones.Neck;
+    this.hasAppliedLook = false;
+    this.lookYaw = 0;
+    this.lookPitch = 0;
+    this.mixer.stopAllAction();
+    this.mixer = new THREE.AnimationMixer(this.proceduralRoot);
+    this.setupProceduralActions();
+  }
+
+  public setCustomMorphValue(name: string, value: number) {
+    this.customMorphValues.set(name, value);
+    this.applyCustomMorphTargets();
+  }
+
+  private applyCustomMorphTargets() {
+    for (const mesh of this.morphMeshes) {
+      const dict = mesh.morphTargetDictionary;
+      const infl = mesh.morphTargetInfluences;
+      if (!dict || !infl) continue;
+
+      for (const [mName, val] of this.customMorphValues.entries()) {
+        if (dict[mName] !== undefined) {
+          infl[dict[mName]] = val;
+        }
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 4. PUBLIC STATE & ANIMATION API
+  // ---------------------------------------------------------------------------
+  public updateAppearance(next: AvatarConfig) {
+    const prev = this.config;
+    const nameChanged = next.name !== prev.name;
+    const genderChanged = next.gender !== prev.gender;
+    const outfitChanged =
+      next.outfit !== prev.outfit ||
+      next.headwear !== prev.headwear ||
+      genderChanged;
+    const hairChanged = next.hairStyle !== prev.hairStyle || next.headwear !== prev.headwear;
+    const footwearChanged = next.indoorFootwear !== prev.indoorFootwear;
+
+    this.config = { ...next };
+
+    // Swap sculpted head contour smoothly when toggling Boy / Girl
+    if (genderChanged && this.headMesh) {
+      this.headMesh.geometry.dispose();
+      this.headMesh.geometry = buildSculptedHeadGeometry(
+        this.isRemoteLod ? 14 : 26,
+        next.gender === 'female',
+      );
+    }
+
+    this.applyMaterialsAndProportions();
+
+    if (hairChanged) this.rebuildHair();
+    if (outfitChanged) this.rebuildOutfitAndHeadwear();
+    if (footwearChanged) this.rebuildFootwear();
+
+    // If user uploaded boy.glb / girl.glb, switch active GLB slot when toggling Boy / Girl
+    if (genderChanged && (this.boyGlbAsset || this.girlGlbAsset)) {
+      void this.syncActiveCharacterModel();
+    } else if (this.customModelRoot) {
+      if (next.headwear !== prev.headwear) this.rebuildCustomHeadwear();
+      this.applyCustomClothingTint();
+    }
+
+    if (nameChanged) {
+      this.root.remove(this.nameSprite);
+      this.nameSprite.material.map?.dispose();
+      this.nameSprite.material.dispose();
+      this.nameSprite = makeNameTagSprite(next.name);
+      this.nameSprite.position.set(0, 1.94 * next.height * (next.gender === 'female' ? 0.955 : 1), 0);
+      this.root.add(this.nameSprite);
+    }
+  }
+
+  public setOutdoors(outdoors: boolean) {
+    if (this.isOutdoors === outdoors) return;
+    this.isOutdoors = outdoors;
+    this.rebuildFootwear();
+  }
+
+  public setBodyVisible(visible: boolean) {
+    this.characterScaleGroup.visible = visible;
+    this.nameSprite.visible = visible;
+  }
+
+  private crossfadeTo(target: AnimationStateName, fadeSec = 0.24) {
+    if (this.currentAnim === target) return;
+    const nextAction = this.actions[target];
+    const prevAction = this.actions[this.currentAnim];
+
+    if (!nextAction) {
+      this.currentAnim = target;
+      return;
+    }
+    nextAction.reset();
+    nextAction.setEffectiveTimeScale(1);
+    nextAction.setEffectiveWeight(1);
+    nextAction.play();
+
+    if (prevAction && prevAction !== nextAction) {
+      prevAction.crossFadeTo(nextAction, fadeSec, false);
+    }
+    this.currentAnim = target;
+  }
+
+  public triggerEmote(emoteId: EmoteId) {
+    const def = EMOTES.find((e) => e.id === emoteId);
+    if (!def) return;
+
+    this.activeEmote = emoteId;
+    this.emoteRemaining = def.duration;
+    this.emoteElapsed = 0;
+    this.emoteDuration = def.duration;
+
+    this.crossfadeTo(emoteId, 0.28);
+
+    if (this.emoteSprite) {
+      this.root.remove(this.emoteSprite);
+      this.emoteSprite.material.map?.dispose();
+      this.emoteSprite.material.dispose();
+      this.emoteSprite = null;
+    }
+
+    this.emoteSprite = makeEmojiSprite(def.emoji);
+    this.emoteSprite.position.set(0, 2.28, 0);
+    this.root.add(this.emoteSprite);
+  }
+
+  /**
+   * Per-frame skeletal & procedural update:
+   *  - Crossfades idle / walk / run / emotes via AnimationMixer
+   *  - Runs procedural bone/part fallback animation for unrigged GLBs
+   *  - Updates cloth sway shader uniforms, random eye blinking, head look-at, and foot IK grounding
+   */
+  public update(delta: number, moveSpeed: number, lookAtTarget?: THREE.Vector3) {
+    const dt = Math.min(delta, 0.1);
+
+    this.clothUniforms.uTime.value += dt;
+    this.clothUniforms.uMoveSpeed.value = THREE.MathUtils.lerp(
+      this.clothUniforms.uMoveSpeed.value,
+      moveSpeed,
+      1 - Math.exp(-8 * dt),
+    );
+
+    if (this.activeEmote && moveSpeed > 0.35) {
+      this.activeEmote = null;
+      this.emoteRemaining = 0;
+    }
+
+    if (this.activeEmote) {
+      this.emoteRemaining -= dt;
+      this.emoteElapsed += dt;
+      if (this.emoteSprite) {
+        const t = Math.min(1, this.emoteElapsed / this.emoteDuration);
+        this.emoteSprite.position.y = 2.22 + Math.sin(t * Math.PI) * 0.36;
+        this.emoteSprite.material.opacity = t > 0.8 ? Math.max(0, 1 - (t - 0.8) / 0.2) : 1;
+      }
+      if (this.emoteRemaining <= 0) {
+        this.activeEmote = null;
+        if (this.emoteSprite) {
+          this.root.remove(this.emoteSprite);
+          this.emoteSprite.material.map?.dispose();
+          this.emoteSprite.material.dispose();
+          this.emoteSprite = null;
+        }
+        this.crossfadeTo('idle', 0.32);
+      }
+    } else {
+      if (moveSpeed > 4.6) {
+        this.crossfadeTo('run', 0.2);
+        const runAction = this.actions.run;
+        if (runAction) runAction.timeScale = THREE.MathUtils.clamp(moveSpeed / 5.4, 0.8, 1.45);
+      } else if (moveSpeed > 0.12) {
+        this.crossfadeTo('walk', 0.22);
+        const walkAction = this.actions.walk;
+        if (walkAction) walkAction.timeScale = THREE.MathUtils.clamp(moveSpeed / 2.2, 0.5, 1.8);
+      } else {
+        this.crossfadeTo('idle', 0.28);
+      }
+    }
+
+    // Undo previous frame's additive look-at offset BEFORE animation updates
+    if (this.hasAppliedLook) {
+      if (this.headBone) {
+        this.headBone.quaternion.multiply(_invQuat.copy(this.appliedHeadLookQuat).invert());
+      }
+      if (this.neckBone) {
+        this.neckBone.quaternion.multiply(_invQuat.copy(this.appliedNeckLookQuat).invert());
+      }
+      this.hasAppliedLook = false;
+    }
+
+    // Advance AnimationMixer + Procedural fallback for unrigged/unanimated GLBs
+    this.mixer.update(dt);
+    if (this.customModelRoot) {
+      this.applyCustomProceduralPose(dt, moveSpeed);
+    }
+
+    // Simple Foot IK / Grounding for procedural humanoid
+    if (
+      !this.customModelRoot &&
+      this.hipsBone &&
+      this.leftFootBone &&
+      this.rightFootBone &&
+      this.activeEmote !== 'sujud' &&
+      this.activeEmote !== 'sitting'
+    ) {
+      this.root.updateMatrixWorld(true);
+      this.leftFootBone.getWorldPosition(_footWorldL);
+      this.rightFootBone.getWorldPosition(_footWorldR);
+      const lowestFootY = Math.min(_footWorldL.y, _footWorldR.y) - 0.04;
+      if (lowestFootY < 0.002) {
+        this.hipsBone.position.y += -lowestFootY;
+      }
+    }
+
+    // Random Natural Eye Blinking
+    this.nextBlinkTimer -= dt;
+    if (this.nextBlinkTimer <= 0 && this.blinkPhase <= 0) {
+      this.blinkPhase = 0.001;
+      this.nextBlinkTimer = 2.4 + Math.random() * 3.8;
+    }
+    let blinkWeight = 0;
+    if (this.blinkPhase > 0) {
+      this.blinkPhase += dt * 7.2;
+      blinkWeight = Math.sin(Math.min(this.blinkPhase, 1) * Math.PI);
+      if (this.blinkPhase >= 1) this.blinkPhase = 0;
+    }
+    if (this.leftEyelid && this.rightEyelid) {
+      const lidAngle = THREE.MathUtils.lerp(-0.44, 0.56, blinkWeight);
+      this.leftEyelid.rotation.x = lidAngle;
+      this.rightEyelid.rotation.x = lidAngle;
+    }
+    for (const mesh of this.morphMeshes) {
+      const dict = mesh.morphTargetDictionary;
+      const infl = mesh.morphTargetInfluences;
+      if (!dict || !infl) continue;
+      for (const key of Object.keys(dict)) {
+        if (/blink/i.test(key)) {
+          infl[dict[key]] = blinkWeight;
+        }
+      }
+    }
+
+    // Natural Drift-Free Head Look-At Tracking toward camera
+    const allowLook =
+      !this.activeEmote || this.activeEmote === 'wave' || this.activeEmote === 'clap';
+    let targetYaw = 0;
+    let targetPitch = 0;
+
+    if (allowLook && lookAtTarget && this.headBone) {
+      this.root.getWorldPosition(_worldPos);
+      _localTarget.copy(lookAtTarget).sub(_worldPos);
+      const dist = _localTarget.length();
+      if (dist > 0.35 && dist < 11.0) {
+        const worldAngle = Math.atan2(_localTarget.x, _localTarget.z);
+        let relYaw = worldAngle - this.root.rotation.y;
+        while (relYaw > Math.PI) relYaw -= Math.PI * 2;
+        while (relYaw < -Math.PI) relYaw += Math.PI * 2;
+
+        if (Math.abs(relYaw) < 1.15) {
+          targetYaw = THREE.MathUtils.clamp(relYaw, -0.46, 0.46);
+          const eyeHeight = 1.56 * this.config.height;
+          targetPitch = THREE.MathUtils.clamp(
+            -Math.atan2(lookAtTarget.y - eyeHeight, Math.hypot(_localTarget.x, _localTarget.z)),
+            -0.2,
+            0.2,
+          );
+        }
+      }
+    }
+
+    const lookLerp = 1 - Math.exp(-(allowLook ? 5.5 : 7.0) * dt);
+    this.lookYaw = THREE.MathUtils.lerp(this.lookYaw, targetYaw, lookLerp);
+    this.lookPitch = THREE.MathUtils.lerp(this.lookPitch, targetPitch, lookLerp);
+
+    if (
+      this.headBone &&
+      (Math.abs(this.lookYaw) > 0.0005 || Math.abs(this.lookPitch) > 0.0005)
+    ) {
+      this.appliedHeadLookQuat.setFromEuler(
+        _lookEuler.set(this.lookPitch * 0.68, this.lookYaw * 0.68, 0, 'YXZ'),
+      );
+      this.headBone.quaternion.multiply(this.appliedHeadLookQuat);
+
+      if (this.neckBone) {
+        this.appliedNeckLookQuat.setFromEuler(
+          _lookEuler.set(this.lookPitch * 0.32, this.lookYaw * 0.32, 0, 'YXZ'),
+        );
+        this.neckBone.quaternion.multiply(this.appliedNeckLookQuat);
+      } else {
+        this.appliedNeckLookQuat.identity();
+      }
+      this.hasAppliedLook = true;
+    }
+  }
+
+  private disposeCustomModel() {
+    this.clearGroup(this.customHeadwearHolder);
+    if (this.customHeadwearHolder.parent) {
+      this.customHeadwearHolder.parent.remove(this.customHeadwearHolder);
+    }
+    if (!this.customModelRoot) return;
+    this.characterScaleGroup.remove(this.customModelRoot);
+    this.customModelRoot.traverse((child) => {
+      if ((child as THREE.Mesh).isMesh) {
+        const mesh = child as THREE.Mesh;
+        mesh.geometry?.dispose();
+        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        mats.forEach((m) => m?.dispose());
+      }
+    });
+    this.customModelRoot = null;
+    this.customClothMaterials = [];
+    this.customPartRig = {};
+    this.morphMeshes = [];
+  }
+
+  public dispose() {
+    this.mixer.stopAllAction();
+    this.disposeCustomModel();
+    this.proceduralRoot.traverse((child) => {
+      if ((child as THREE.Mesh).isMesh) {
+        (child as THREE.Mesh).geometry?.dispose();
+      }
+    });
+    this.skinMat.dispose();
+    this.lipMat.dispose();
+    this.primaryClothMat.dispose();
+    this.secondaryClothMat.dispose();
+    this.songketMat.dispose();
+    this.headwearMat.dispose();
+    this.rigidHeadwearMat.dispose();
+    this.hairMat.dispose();
+    this.irisMat.dispose();
+    this.sockMat.dispose();
+    this.sandalMat.dispose();
+    this.goldMat.dispose();
+    this.agalMat.dispose();
+    this.nameSprite.material.map?.dispose();
+    this.nameSprite.material.dispose();
+    if (this.emoteSprite) {
+      this.emoteSprite.material.map?.dispose();
+      this.emoteSprite.material.dispose();
+    }
+  }
+}

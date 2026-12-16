@@ -1,0 +1,6 @@
+{
+  "name": "Masjid 1000 Doa",
+  "description": "Interactive 3D mosque metaverse (مسجد الخيرية) with customizable avatars, guided architectural tour, gold-star doa hotspots, and local multiplayer.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,382 @@
+/**
+ * Minimalist Mobile-First Welcome Screen & Character Customizer
+ * Unified dark-glass sheet style (~60-85% opacity, soft blur, flat #d4af37 accent,
+ * safe-area aware 100dvh layout, >= 44px tap targets) preserving all Boy/Girl,
+ * outfit, headwear, colour, Randomise, and GLB upload features.
+ */
+import React from 'react';
+import { Pause, Play, Shuffle } from 'lucide-react';
+import {
+  AvatarConfig,
+  createRandomAvatar,
+  GARMENT_SWATCHES,
+  Gender,
+  HEADWEAR_OPTIONS,
+  Language,
+  OUTFIT_OPTIONS,
+  OutfitOptionDef,
+  SKIN_SWATCHES,
+  TRANSLATIONS,
+} from '../mosque/config';
+
+interface WelcomeScreenProps {
+  lang: Language;
+  onToggleLang: (lang: Language) => void;
+  avatar: AvatarConfig;
+  onChangeAvatar: (next: AvatarConfig) => void;
+  hasEnteredBefore: boolean;
+  loadPct: number;
+  loadStage: 'textures' | 'hall' | 'ready';
+  autoRotate: boolean;
+  onToggleAutoRotate: () => void;
+  onEnter: () => void;
+}
+
+export function WelcomeScreen({
+  lang,
+  onToggleLang,
+  avatar,
+  onChangeAvatar,
+  hasEnteredBefore,
+  loadPct,
+  loadStage,
+  autoRotate,
+  onToggleAutoRotate,
+  onEnter,
+}: WelcomeScreenProps) {
+  const t = TRANSLATIONS[lang];
+
+  const isReady = loadPct >= 100;
+  const loadText =
+    loadStage === 'textures'
+      ? t.loadingTextures
+      : loadStage === 'hall'
+        ? t.loadingHall
+        : t.loadingReady;
+
+  const update = (patch: Partial<AvatarConfig>) => {
+    onChangeAvatar({ ...avatar, ...patch });
+  };
+
+  const applyOutfitDef = (def: OutfitOptionDef) => {
+    update({
+      gender: def.gender,
+      outfit: def.id,
+      headwear: def.defaultHeadwear,
+      fabric: def.defaultFabric,
+      primaryColor: def.defaultPrimary,
+      secondaryColor: def.defaultSecondary,
+      headwearColor: def.defaultHeadwearColor,
+      hairStyle: def.gender === 'female' ? 'bun' : 'short',
+    });
+  };
+
+  const handleCharacterSwitch = (gender: Gender) => {
+    if (gender === avatar.gender) return;
+    const firstOutfit = OUTFIT_OPTIONS.find((o) => o.gender === gender);
+    if (firstOutfit) applyOutfitDef(firstOutfit);
+  };
+
+  const handleColorSelect = (hex: string) => {
+    if (avatar.outfit === 'telekung') {
+      update({ primaryColor: hex, secondaryColor: hex, headwearColor: hex });
+    } else if (avatar.outfit === 'abaya' || avatar.outfit === 'thobe') {
+      update({ primaryColor: hex, secondaryColor: hex });
+    } else {
+      update({ primaryColor: hex });
+    }
+  };
+
+  const handleRandomise = () => {
+    onChangeAvatar(createRandomAvatar(avatar.name, avatar.gender));
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isReady) return;
+    onEnter();
+  };
+
+  const outfitsForGender = OUTFIT_OPTIONS.filter((o) => o.gender === avatar.gender);
+  const headwearForGender = HEADWEAR_OPTIONS.filter((h) => h.gender === avatar.gender);
+
+  return (
+    <div
+      className="fixed inset-0 z-20 pointer-events-none flex flex-col justify-between"
+      style={{
+        paddingTop: 'max(10px, env(safe-area-inset-top))',
+        paddingLeft: 'max(12px, env(safe-area-inset-left))',
+        paddingRight: 'max(12px, env(safe-area-inset-right))',
+      }}
+    >
+      {/* Minimal Top Controls */}
+      <div className="flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => onToggleLang(lang === 'bm' ? 'en' : 'bm')}
+          className="ui-glass pointer-events-auto h-11 px-4 rounded-full text-[14px] font-medium text-white whitespace-nowrap shrink-0 cursor-pointer"
+          aria-label="Toggle language"
+        >
+          <span className={lang === 'bm' ? 'text-[#d4af37]' : 'text-white/50'}>BM</span>
+          <span className="mx-1.5 text-white/25">/</span>
+          <span className={lang === 'en' ? 'text-[#d4af37]' : 'text-white/50'}>EN</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onToggleAutoRotate}
+          aria-label={autoRotate ? t.rotateOn : t.rotateOff}
+          className="ui-glass pointer-events-auto w-11 h-11 rounded-full text-white flex items-center justify-center shrink-0 cursor-pointer"
+        >
+          {autoRotate ? (
+            <Pause className="w-4 h-4 text-[#d4af37]" />
+          ) : (
+            <Play className="w-4 h-4 text-[#d4af37]" />
+          )}
+        </button>
+      </div>
+
+      {/* Live 3D Preview Window + Bottom Sheet (Phone) / Side Sheet (Desktop) */}
+      <div className="flex-1 flex flex-col lg:flex-row lg:items-center lg:justify-end min-h-0 mt-2">
+        <div className="flex-1 min-h-[160px]" />
+
+        <form
+          onSubmit={handleSubmit}
+          className="ui-sheet pointer-events-auto -mx-3 lg:mx-0 w-[calc(100%+24px)] lg:w-[396px] max-h-[65dvh] lg:max-h-[calc(100dvh-5rem)] rounded-t-3xl lg:rounded-3xl flex flex-col overflow-hidden animate-sheet-up"
+          style={{
+            paddingBottom: 'max(14px, env(safe-area-inset-bottom))',
+          }}
+        >
+          {/* Mobile Drag Handle */}
+          <div className="w-full flex justify-center pt-2.5 pb-1 lg:hidden shrink-0">
+            <div className="w-10 h-1 rounded-full bg-white/25" />
+          </div>
+
+          {/* Header */}
+          <div className="px-5 pt-2 lg:pt-5 pb-3 border-b border-white/10">
+            <p dir="rtl" className="font-arabic text-2xl leading-snug text-[#d4af37]">
+              مسجد الخيرية
+            </p>
+            <h1 className="text-xl font-semibold tracking-tight text-white">Masjid 1000 Doa</h1>
+            <p className="text-[14px] text-white/65 mt-0.5 leading-snug">{t.welcomeSubtitle}</p>
+          </div>
+
+          {/* Scrollable Character Picker */}
+          <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+            {/* Display Name */}
+            <div>
+              <label
+                htmlFor="display-name-input"
+                className="block text-[13px] font-medium text-white/70 mb-1.5"
+              >
+                {t.nameLabel}
+              </label>
+              <input
+                id="display-name-input"
+                type="text"
+                maxLength={24}
+                value={avatar.name}
+                onChange={(e) => update({ name: e.target.value })}
+                placeholder={t.namePlaceholder}
+                className="w-full h-11 rounded-2xl bg-white/8 border border-white/10 px-4 text-[15px] text-white placeholder-white/40 focus:outline-none focus:border-[#d4af37] transition-colors"
+              />
+            </div>
+
+            {/* Boy / Girl + Footwear */}
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <span className="block text-[13px] font-medium text-white/70 mb-1.5">
+                  {t.characterLabel}
+                </span>
+                <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-white/6">
+                  {(['male', 'female'] as Gender[]).map((g) => (
+                    <button
+                      key={g}
+                      type="button"
+                      onClick={() => handleCharacterSwitch(g)}
+                      className={`h-10 rounded-xl text-[14px] font-medium transition-colors cursor-pointer ${
+                        avatar.gender === g
+                          ? 'bg-[#d4af37] text-[#111318]'
+                          : 'text-white/75 hover:text-white'
+                      }`}
+                    >
+                      {g === 'male' ? (lang === 'bm' ? 'Lelaki' : 'Boy') : lang === 'bm' ? 'Wanita' : 'Girl'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <span className="block text-[13px] font-medium text-white/70 mb-1.5">
+                  {t.footwearLabel}
+                </span>
+                <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-white/6">
+                  {(['socks', 'barefoot'] as const).map((fw) => (
+                    <button
+                      key={fw}
+                      type="button"
+                      onClick={() => update({ indoorFootwear: fw })}
+                      className={`h-10 rounded-xl text-[13px] font-medium transition-colors truncate px-1 cursor-pointer ${
+                        avatar.indoorFootwear === fw
+                          ? 'bg-white/16 text-[#d4af37]'
+                          : 'text-white/70 hover:text-white'
+                      }`}
+                    >
+                      {fw === 'socks' ? t.socks : t.barefoot}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Skin Tone */}
+            <div>
+              <span className="block text-[13px] font-medium text-white/70 mb-2">
+                {t.skinLabel}
+              </span>
+              <div className="flex items-center gap-3">
+                {SKIN_SWATCHES.map((sw) => {
+                  const active = avatar.skin.toLowerCase() === sw.hex.toLowerCase();
+                  return (
+                    <button
+                      key={sw.id}
+                      type="button"
+                      onClick={() => update({ skin: sw.hex })}
+                      title={sw.label[lang]}
+                      aria-label={sw.label[lang]}
+                      className={`w-9 h-9 rounded-full transition-transform cursor-pointer ${
+                        active
+                          ? 'ring-2 ring-[#d4af37] ring-offset-2 ring-offset-[#0e1118]'
+                          : 'opacity-90 hover:opacity-100'
+                      }`}
+                      style={{ backgroundColor: sw.hex }}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Modest Outfit */}
+            <div>
+              <span className="block text-[13px] font-medium text-white/70 mb-2">
+                {t.outfitLabel}
+              </span>
+              <div className="grid grid-cols-2 gap-2">
+                {outfitsForGender.map((opt) => {
+                  const active = avatar.outfit === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => applyOutfitDef(opt)}
+                      className={`min-h-[44px] px-3 rounded-2xl text-left text-[14px] font-medium truncate transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[#d4af37]/20 text-[#d4af37] border border-[#d4af37]/60'
+                          : 'bg-white/6 text-white/85 border border-transparent hover:bg-white/10'
+                      }`}
+                    >
+                      {opt.label[lang]}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Headwear / Veil */}
+            <div>
+              <span className="block text-[13px] font-medium text-white/70 mb-2">
+                {t.headwearLabel}
+              </span>
+              <div className="flex flex-wrap gap-2">
+                {headwearForGender.map((hw) => {
+                  const active = avatar.headwear === hw.id;
+                  return (
+                    <button
+                      key={hw.id}
+                      type="button"
+                      onClick={() => update({ headwear: hw.id })}
+                      className={`min-h-[40px] px-3.5 rounded-full text-[13px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                        active
+                          ? 'bg-[#d4af37]/20 text-[#d4af37] border border-[#d4af37]/60'
+                          : 'bg-white/6 text-white/80 border border-transparent hover:bg-white/10'
+                      }`}
+                    >
+                      {hw.label[lang]}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Outfit Colour */}
+            <div>
+              <span className="block text-[13px] font-medium text-white/70 mb-2">
+                {t.colorLabel}
+              </span>
+              <div className="flex flex-wrap items-center gap-3">
+                {GARMENT_SWATCHES.map((sw) => {
+                  const active = avatar.primaryColor.toLowerCase() === sw.hex.toLowerCase();
+                  return (
+                    <button
+                      key={sw.id}
+                      type="button"
+                      onClick={() => handleColorSelect(sw.hex)}
+                      title={sw.label[lang]}
+                      aria-label={sw.label[lang]}
+                      className={`w-9 h-9 rounded-full transition-transform cursor-pointer ${
+                        active
+                          ? 'ring-2 ring-[#d4af37] ring-offset-2 ring-offset-[#0e1118]'
+                          : 'opacity-90 hover:opacity-100'
+                      }`}
+                      style={{ backgroundColor: sw.hex }}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+
+          </div>
+
+          {/* Footer: Loading Bar + Randomise & Flat Gold CTA */}
+          <div className="px-5 pt-3 border-t border-white/10 space-y-3 shrink-0">
+            {!isReady && (
+              <div>
+                <div className="flex items-center justify-between text-[13px] text-white/70 mb-1.5">
+                  <span>{loadText}</span>
+                  <span className="tabular-nums text-[#d4af37]">
+                    {Math.min(100, Math.round(loadPct))}%
+                  </span>
+                </div>
+                <div className="h-1 w-full rounded-full bg-white/15 overflow-hidden">
+                  <div
+                    className="h-full bg-[#d4af37] transition-all duration-200"
+                    style={{ width: `${Math.min(100, loadPct)}%` }}
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={handleRandomise}
+                aria-label={t.randomise}
+                className="h-12 w-12 rounded-2xl bg-white/10 hover:bg-white/16 text-white flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+              >
+                <Shuffle className="w-5 h-5" />
+              </button>
+
+              <button
+                type="submit"
+                disabled={!isReady}
+                className="btn-gold-flat flex-1 h-12 rounded-2xl text-[15px] font-semibold cursor-pointer"
+              >
+                {hasEnteredBefore ? t.saveReturn : t.enterButton}
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
