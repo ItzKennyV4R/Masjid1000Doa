@@ -64,7 +64,7 @@ export default function App() {
   const [stairPatchEnabled, setStairPatchEnabled] = useState(true);
 
   // Camera, Tour, Hotspots
-  const [cameraMode, setCameraMode] = useState<CameraMode>('third');
+  const [cameraMode, setCameraMode] = useState<CameraMode>('first');
   const [tourActive, setTourActive] = useState(false);
   const [tourPlaying, setTourPlaying] = useState(true);
   const [tourIndex, setTourIndex] = useState(0);
@@ -152,6 +152,8 @@ export default function App() {
     if (cleanName !== avatarRef.current.name) {
       setAvatar((prev) => ({ ...prev, name: cleanName }));
     }
+    setCameraMode('first');
+    engineRef.current?.setCameraMode('first');
     setInWorld(true);
     setHasEnteredBefore(true);
     engineRef.current?.setInWorld(true);

@@ -161,7 +161,7 @@ export class MosqueWorldEngine {
 
   // Navigation & camera state
   private inWorld = false;
-  private cameraMode: CameraMode = 'third';
+  private cameraMode: CameraMode = 'first';
   private playerX = 0;
   private playerY = 0;
   private playerTargetY = 0;
@@ -579,10 +579,12 @@ export class MosqueWorldEngine {
     if (active) {
       this.playerYaw = Math.PI;
       this.camYaw = 0;
-      this.camPitch = 0.12;
+      this.camPitch = this.cameraMode === 'first' ? 0 : 0.12;
       this.localAvatar.root.rotation.y = this.playerYaw;
+      this.localAvatar.setBodyVisible(this.cameraMode !== 'first' || this.tourActive);
       this.updateFootwearZone();
     } else {
+      this.localAvatar.setBodyVisible(true);
       this.localAvatar.setOutdoors(false);
     }
   }
