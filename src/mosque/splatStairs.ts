@@ -31,14 +31,19 @@ export const MOSQUE_STAIR_SPEC: StairGeometrySpec = {
   steps: 22,
 };
 
-function createStairCarpetTexture(maxAnisotropy: number): THREE.CanvasTexture {
+function createStairCarpetTexture(
+  maxAnisotropy: number,
+  baseHex: string,
+  lightHex: string,
+  darkHex: string,
+): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 512;
   const ctx = canvas.getContext('2d')!;
 
-  // Deep dark mosque emerald carpet base matching VIDEO3_1.PLY original staircase
-  ctx.fillStyle = '#042419';
+  // Exact dark slate-emerald carpet color sampled directly from VIDEO3_1.PLY staircase splats (#132620)
+  ctx.fillStyle = baseHex;
   ctx.fillRect(0, 0, 512, 512);
 
   // Subtle woven carpet fiber noise (deterministic hash to avoid lattice/diagonal lines)
@@ -47,16 +52,16 @@ function createStairCarpetTexture(maxAnisotropy: number): THREE.CanvasTexture {
     seed = (seed * 1664525 + 1013904223) >>> 0;
     const x = seed & 511;
     const y = (seed >>> 9) & 511;
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(10, 58, 42, 0.16)' : 'rgba(1, 16, 11, 0.24)';
+    ctx.fillStyle = i % 2 === 0 ? lightHex : darkHex;
     ctx.fillRect(x, y, 2, 2);
   }
 
-  // Subtle horizontal step-edge shading bands
+  // Subtle depth shading along step edges
   const grad = ctx.createLinearGradient(0, 0, 0, 512);
-  grad.addColorStop(0, 'rgba(0, 0, 0, 0.26)');
-  grad.addColorStop(0.18, 'rgba(10, 56, 40, 0.06)');
-  grad.addColorStop(0.82, 'rgba(0, 0, 0, 0.08)');
-  grad.addColorStop(1, 'rgba(0, 0, 0, 0.30)');
+  grad.addColorStop(0, 'rgba(0, 0, 0, 0.22)');
+  grad.addColorStop(0.2, 'rgba(255, 255, 255, 0.02)');
+  grad.addColorStop(0.8, 'rgba(0, 0, 0, 0.05)');
+  grad.addColorStop(1, 'rgba(0, 0, 0, 0.25)');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 512, 512);
 
@@ -64,9 +69,9 @@ function createStairCarpetTexture(maxAnisotropy: number): THREE.CanvasTexture {
   const drawFloralStar = (cx: number, cy: number, radius: number) => {
     ctx.save();
     ctx.translate(cx, cy);
-    ctx.strokeStyle = 'rgba(196, 180, 146, 0.36)';
-    ctx.fillStyle = 'rgba(176, 158, 122, 0.12)';
-    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = 'rgba(170, 158, 132, 0.28)';
+    ctx.fillStyle = 'rgba(150, 138, 114, 0.09)';
+    ctx.lineWidth = 1.6;
     const petals = 8;
     for (let p = 0; p < petals; p++) {
       ctx.save();
@@ -82,9 +87,9 @@ function createStairCarpetTexture(maxAnisotropy: number): THREE.CanvasTexture {
     ctx.restore();
   };
 
-  drawFloralStar(128, 128, 34);
-  drawFloralStar(384, 128, 34);
-  drawFloralStar(256, 384, 34);
+  drawFloralStar(128, 128, 32);
+  drawFloralStar(384, 128, 32);
+  drawFloralStar(256, 384, 32);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -109,7 +114,8 @@ export function buildStaircasePatchMesh(
   const dx = endX - startX;
   const dz = endZ - startZ;
   const totalRun = Math.hypot(dx, dz);
-  const totalRise = endY - startY;
+  // Exact upper-floor carpet surface at the top landing sits at Y = 4.265m (0.045m below endY = 4.31m)
+  const totalRise = endY - startY - 0.045;
   const stepRun = totalRun / steps;
   const stepRise = totalRise / steps;
   const angleY = Math.atan2(-dz, dx); // Three.js Y-rotation aligning +X with (dx, dz)
@@ -124,26 +130,28 @@ export function buildStaircasePatchMesh(
   );
   group.rotation.y = angleY;
 
-  const carpetTex = createStairCarpetTexture(maxAnisotropy);
-  const carpetMat = new THREE.MeshStandardMaterial({
-    map: carpetTex,
-    roughness: 0.96,
-    metalness: 0.0,
-    envMapIntensity: 0.14,
-  });
+  // Use unlit MeshBasicMaterial matched to the exact sampled PLY staircase RGB (#132620)
+  // so scene directional/IBL lighting never brightens or shifts the green hue away from the splats.
+  const treadTex = createStairCarpetTexture(
+    maxAnisotropy,
+    '#142922',
+    'rgba(28, 56, 48, 0.22)',
+    'rgba(10, 22, 18, 0.26)',
+  );
+  const riserTex = createStairCarpetTexture(
+    maxAnisotropy,
+    '#0e1e19',
+    'rgba(22, 46, 38, 0.20)',
+    'rgba(6, 14, 11, 0.28)',
+  );
 
-  const nosingMat = new THREE.MeshStandardMaterial({
-    color: 0x031a12,
-    roughness: 0.92,
-    metalness: 0.0,
-    envMapIntensity: 0.14,
-  });
+  const treadMat = new THREE.MeshBasicMaterial({ map: treadTex });
+  const riserMat = new THREE.MeshBasicMaterial({ map: riserTex });
+  // BoxGeometry face order: +x, -x (front riser), +y (top tread), -y, +z, -z
+  const stepMaterials = [riserMat, riserMat, treadMat, riserMat, riserMat, riserMat];
 
-  const redTrimMat = new THREE.MeshStandardMaterial({
-    color: 0x8f1a1a,
-    roughness: 0.48,
-    metalness: 0.08,
-  });
+  const nosingMat = new THREE.MeshBasicMaterial({ color: 0x0b1814 });
+  const redTrimMat = new THREE.MeshBasicMaterial({ color: 0x6e1515 });
 
   const geometries: THREE.BufferGeometry[] = [];
   const trackGeo = <T extends THREE.BufferGeometry>(g: T): T => {
@@ -165,9 +173,8 @@ export function buildStaircasePatchMesh(
     const stepTopY = (i + 1) * stepRise;
     const stepCenterX = (i + 0.5) * stepRun;
 
-    const stepMesh = new THREE.Mesh(treadGeo, carpetMat);
+    const stepMesh = new THREE.Mesh(treadGeo, stepMaterials);
     stepMesh.position.set(stepCenterX, stepTopY - (stepRise + 0.06) / 2, zCenterOffset);
-    stepMesh.receiveShadow = true;
     group.add(stepMesh);
 
     // Subtle crisp step-edge nosing strip
@@ -180,16 +187,15 @@ export function buildStaircasePatchMesh(
   const slopeLen = Math.hypot(totalRun, totalRise);
   const slopeAngle = Math.atan2(totalRise, totalRun);
   const slabGeo = trackGeo(new THREE.BoxGeometry(slopeLen, 0.16, visualWidth));
-  const slab = new THREE.Mesh(slabGeo, carpetMat);
+  const slab = new THREE.Mesh(slabGeo, riserMat);
   slab.position.set(totalRun / 2, totalRise / 2 - 0.14, zCenterOffset);
   slab.rotation.z = slopeAngle;
   group.add(slab);
 
-  // Top landing bridge sealing the gap between the top step and upper floor carpet without protruding past the border
-  const landingGeo = trackGeo(new THREE.BoxGeometry(0.86, 0.14, visualWidth + 0.04));
-  const landing = new THREE.Mesh(landingGeo, carpetMat);
-  landing.position.set(totalRun + 0.41, totalRise - 0.07, zCenterOffset);
-  landing.receiveShadow = true;
+  // Flush top landing carpet tucked cleanly into both north wall & south red pillar (no corner gaps or z-fighting)
+  const landingGeo = trackGeo(new THREE.BoxGeometry(0.57, 0.06, visualWidth + 0.12));
+  const landing = new THREE.Mesh(landingGeo, treadMat);
+  landing.position.set(totalRun + 0.286, totalRise - 0.036, zCenterOffset + 0.04);
   group.add(landing);
 
   // Subtle crimson side stringer along the south (+Z) railing edge matching the red trim in the photo
@@ -201,8 +207,10 @@ export function buildStaircasePatchMesh(
 
   const dispose = () => {
     geometries.forEach((g) => g.dispose());
-    carpetTex.dispose();
-    carpetMat.dispose();
+    treadTex.dispose();
+    riserTex.dispose();
+    treadMat.dispose();
+    riserMat.dispose();
     nosingMat.dispose();
     redTrimMat.dispose();
   };
