@@ -136,33 +136,33 @@ export function WelcomeScreen({
         </button>
       </div>
 
-      {/* Live 3D Preview Window + Bottom Sheet (Phone) / Side Sheet (Desktop) */}
-      <div className="flex-1 flex flex-col lg:flex-row lg:items-center lg:justify-end min-h-0 mt-2">
-        <div className="flex-1 min-h-[160px]" />
+      {/* Live 3D Preview Window + Bottom Sheet (Portrait Phone) / Side Sheet (Tablet, Landscape Phone & Desktop) */}
+      <div className="flex-1 flex flex-col md:flex-row landscape:flex-row md:items-center landscape:items-center md:justify-end landscape:justify-end min-h-0 mt-2">
+        <div className="flex-1 min-h-[180px] landscape:min-h-0" />
 
         <form
           onSubmit={handleSubmit}
-          className="ui-sheet pointer-events-auto -mx-3 lg:mx-0 w-[calc(100%+24px)] lg:w-[396px] max-h-[65dvh] lg:max-h-[calc(100dvh-5rem)] rounded-t-3xl lg:rounded-3xl flex flex-col overflow-hidden animate-sheet-up"
+          className="ui-sheet pointer-events-auto -mx-3 md:mx-0 landscape:mx-0 w-[calc(100%+24px)] md:w-[376px] lg:w-[396px] landscape:w-[340px] landscape:md:w-[376px] landscape:lg:w-[396px] max-h-[56dvh] md:max-h-[calc(100dvh-5rem)] landscape:max-h-[calc(100dvh-4.25rem)] rounded-t-3xl md:rounded-3xl landscape:rounded-3xl flex flex-col overflow-hidden animate-sheet-up"
           style={{
             paddingBottom: 'max(14px, env(safe-area-inset-bottom))',
           }}
         >
-          {/* Mobile Drag Handle */}
-          <div className="w-full flex justify-center pt-2.5 pb-1 lg:hidden shrink-0">
+          {/* Portrait Mobile Drag Handle */}
+          <div className="w-full flex justify-center pt-2.5 pb-1 md:hidden landscape:hidden shrink-0">
             <div className="w-10 h-1 rounded-full bg-white/25" />
           </div>
 
           {/* Header */}
-          <div className="px-5 pt-2 lg:pt-5 pb-3 border-b border-white/10">
-            <p dir="rtl" className="font-arabic text-2xl leading-snug text-[#d4af37]">
+          <div className="px-5 pt-2 md:pt-4 lg:pt-5 landscape:pt-3 pb-2.5 md:pb-3 border-b border-white/10">
+            <p dir="rtl" className="font-arabic text-xl md:text-2xl leading-snug text-[#d4af37]">
               مسجد الخيرية
             </p>
-            <h1 className="text-xl font-semibold tracking-tight text-white">Masjid 1000 Doa</h1>
-            <p className="text-[14px] text-white/65 mt-0.5 leading-snug">{t.welcomeSubtitle}</p>
+            <h1 className="text-lg md:text-xl font-semibold tracking-tight text-white">Masjid 1000 Doa</h1>
+            <p className="text-[13px] md:text-[14px] text-white/65 mt-0.5 leading-snug">{t.welcomeSubtitle}</p>
           </div>
 
           {/* Scrollable Character Picker */}
-          <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+          <div className="scroll-touch flex-1 overflow-y-auto px-5 py-3.5 md:py-4 space-y-3.5 md:space-y-4">
             {/* Display Name */}
             <div>
               <label

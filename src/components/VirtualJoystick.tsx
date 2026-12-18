@@ -75,13 +75,13 @@ export function VirtualJoystick({
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
-      className={`relative w-24 h-24 rounded-full border border-white/35 flex items-center justify-center touch-none select-none cursor-grab active:cursor-grabbing transition-opacity duration-200 ${
-        active ? 'opacity-100' : 'opacity-35 hover:opacity-75'
+      className={`relative w-24 h-24 md:w-28 md:h-28 rounded-full border-2 border-white/40 bg-black/20 backdrop-blur-[4px] flex items-center justify-center touch-none select-none cursor-grab active:cursor-grabbing transition-opacity duration-200 ${
+        active ? 'opacity-100 border-[#d4af37]/70' : 'opacity-45 hover:opacity-80'
       }`}
     >
       <div
-        className={`w-8 h-8 rounded-full pointer-events-none transition-colors duration-150 ${
-          active ? 'bg-[#d4af37]' : 'bg-white/75'
+        className={`w-9 h-9 md:w-10 md:h-10 rounded-full pointer-events-none transition-colors duration-150 ${
+          active ? 'bg-[#d4af37]' : 'bg-white/80'
         }`}
         style={{
           transform: `translate3d(${knob.x}px, ${knob.y}px, 0)`,

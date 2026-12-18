@@ -88,9 +88,12 @@ interface HUDProps {
  */
 function detectTouchInput(): boolean {
   if (typeof window === 'undefined') return false;
-  const hasCoarsePointer = window.matchMedia('(pointer: coarse)').matches;
+  const hasCoarsePointer =
+    window.matchMedia('(pointer: coarse)').matches ||
+    window.matchMedia('(any-pointer: coarse)').matches;
   const hasTouchSupport = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
-  return hasCoarsePointer && hasTouchSupport;
+  const uaMobile = /Android|iPhone|iPad|iPod|Mobile|Tablet/i.test(navigator.userAgent);
+  return (hasCoarsePointer && hasTouchSupport) || (uaMobile && hasTouchSupport);
 }
 
 /**
@@ -241,7 +244,7 @@ function AdaptiveCard({
         </div>
 
         {/* Sheet Content */}
-        <div className="overflow-y-auto px-5 pb-2 space-y-2">{children}</div>
+        <div className="scroll-touch overflow-y-auto px-5 pb-2 space-y-2">{children}</div>
       </div>
     </div>
   );
@@ -750,10 +753,10 @@ export function HUD({
         </div>
       )}
 
-      {/* 3. BOTTOM LEFT — 96px Outline-Only Joystick (TOUCH DEVICES ONLY; never rendered on PC) */}
+      {/* 3. BOTTOM LEFT — Outline-Only Joystick (TOUCH DEVICES ONLY; never rendered on PC) */}
       {isTouch && !anyOverlayOpen && cameraMode !== 'photo360' && (
         <div
-          className="fixed z-20 pointer-events-auto bottom-[calc(max(14px,env(safe-area-inset-bottom))+64px)] sm:bottom-[max(14px,env(safe-area-inset-bottom))] landscape:bottom-[max(12px,env(safe-area-inset-bottom))]"
+          className="fixed z-20 pointer-events-auto bottom-[calc(max(14px,env(safe-area-inset-bottom))+64px)] md:bottom-[max(18px,env(safe-area-inset-bottom))] landscape:bottom-[max(14px,env(safe-area-inset-bottom))]"
           style={{
             left: 'max(14px, env(safe-area-inset-left))',
           }}

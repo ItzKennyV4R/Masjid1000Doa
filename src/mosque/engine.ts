@@ -35,6 +35,7 @@ import {
 } from './config';
 import { createContactShadowTexture } from './textures';
 import { resolveSplat25DCollision } from './splatCollision';
+import { refineMosqueSplats } from './splatRefinement';
 import { buildStaircasePatchMesh } from './splatStairs';
 
 export interface SplatLoadStatus {
@@ -65,6 +66,19 @@ const _desiredLookAt = new THREE.Vector3();
 const _currentLookAt = new THREE.Vector3(0, 1.5, -5);
 const _pointerNdc = new THREE.Vector2();
 const _raycaster = new THREE.Raycaster();
+
+function detectMobileOrTablet(): { isMobile: boolean; isPhone: boolean } {
+  if (typeof window === 'undefined') return { isMobile: false, isPhone: false };
+  const coarse =
+    window.matchMedia('(pointer: coarse)').matches ||
+    window.matchMedia('(any-pointer: coarse)').matches;
+  const hasTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+  const uaMobile = /Android|iPhone|iPad|iPod|Mobile|Tablet/i.test(navigator.userAgent);
+  const isMobile = (coarse && hasTouch) || uaMobile;
+  const minDim = Math.min(window.innerWidth, window.innerHeight);
+  const isPhone = isMobile && minDim < 600;
+  return { isMobile, isPhone };
+}
 
 function detectSoftwareWebGL(): boolean {
   try {
@@ -114,6 +128,8 @@ export class MosqueWorldEngine {
   private camera: THREE.PerspectiveCamera;
   private clock = new THREE.Clock();
   private isSoftwareGl: boolean;
+  private isMobileDevice: boolean;
+  private isPhoneDevice: boolean;
   private frameId = 0;
   private disposed = false;
 
@@ -165,9 +181,13 @@ export class MosqueWorldEngine {
   private tourActive = false;
   private tourStopIndex = 0;
 
-  // Pointer drag-to-look & click detection
+  // Pointer drag-to-look, pinch-to-zoom & click detection
   private dragging = false;
   private activePointerId: number | null = null;
+  private activeTouchPointers = new Map<number, { x: number; y: number }>();
+  private pinchStartDist = 0;
+  private pinchStartZoom = 1.0;
+  private touchZoomScale = 1.0;
   private lastPointerX = 0;
   private lastPointerY = 0;
   private movedDistance = 0;
@@ -183,18 +203,20 @@ export class MosqueWorldEngine {
     this.container = container;
     this.callbacks = callbacks;
     this.isSoftwareGl = detectSoftwareWebGL();
+    const device = detectMobileOrTablet();
+    this.isMobileDevice = device.isMobile;
+    this.isPhoneDevice = device.isPhone;
 
     this.renderer = new THREE.WebGLRenderer({
       antialias: false,
-      powerPreference: 'high-performance',
+      powerPreference: this.isMobileDevice ? 'default' : 'high-performance',
       preserveDrawingBuffer: false,
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
-    this.renderer.setPixelRatio(
-      this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2),
-    );
+    const maxDpr = this.isSoftwareGl ? 1 : this.isPhoneDevice ? 1.25 : this.isMobileDevice ? 1.5 : 2;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.setSize(
@@ -205,6 +227,9 @@ export class MosqueWorldEngine {
     this.renderer.domElement.style.display = 'block';
     this.renderer.domElement.style.width = '100%';
     this.renderer.domElement.style.height = '100%';
+    this.renderer.domElement.style.touchAction = 'none';
+    this.renderer.domElement.style.userSelect = 'none';
+    this.renderer.domElement.style.webkitUserSelect = 'none';
     container.appendChild(this.renderer.domElement);
 
     this.scene = new THREE.Scene();
@@ -212,21 +237,23 @@ export class MosqueWorldEngine {
     this.defaultFog = new THREE.FogExp2(0xefe6d5, 0.0045);
     this.scene.fog = this.defaultFog;
 
-    // SparkRenderer integrates 3D Gaussian Splatting (.PLY) directly into the Three.js scene
-    // Tuned for crispness & reduced see-through gaps on 1M-splat architectural scans
+    // SparkRenderer integrates 3D Gaussian Splatting (.PLY/.SPZ) directly into the Three.js scene
+    // Low blurAmount + minAlpha culling keeps tiles, calligraphy & glass partitions sharp
     this.sparkRenderer = new SparkRenderer({
       renderer: this.renderer,
-      maxStdDev: Math.sqrt(8),
-      blurAmount: 0.28,
-      focalAdjustment: 1.05,
+      maxStdDev: this.isMobileDevice ? Math.sqrt(6) : Math.sqrt(7),
+      blurAmount: this.isMobileDevice ? 0.16 : 0.10,
+      minAlpha: 4 / 255,
+      focalAdjustment: 1.0,
       sortRadial: true,
     });
     this.scene.add(this.sparkRenderer);
 
-    const aspect =
-      (container.clientWidth || window.innerWidth) /
-      Math.max(1, container.clientHeight || window.innerHeight);
-    this.camera = new THREE.PerspectiveCamera(58, aspect, 0.12, 220);
+    const initW = container.clientWidth || window.innerWidth;
+    const initH = Math.max(1, container.clientHeight || window.innerHeight);
+    const aspect = initW / initH;
+    const initFov = initW < initH && this.isMobileDevice ? 64 : 58;
+    this.camera = new THREE.PerspectiveCamera(initFov, aspect, 0.12, 220);
     this.camera.position.set(0.75, 1.32, 8.65);
 
     // Procedural RoomEnvironment for balanced PBR skin, cloth sheen, and gold reflections
@@ -260,7 +287,8 @@ export class MosqueWorldEngine {
     const warmKey = new THREE.DirectionalLight(0xffe8c2, 1.48);
     warmKey.position.set(8, 16, 14);
     warmKey.castShadow = !this.isSoftwareGl;
-    warmKey.shadow.mapSize.set(1024, 1024);
+    const shadowRes = this.isMobileDevice ? 512 : 1024;
+    warmKey.shadow.mapSize.set(shadowRes, shadowRes);
     warmKey.shadow.camera.left = -15;
     warmKey.shadow.camera.right = 15;
     warmKey.shadow.camera.top = 15;
@@ -387,6 +415,8 @@ export class MosqueWorldEngine {
         splatMesh.dispose();
         return;
       }
+
+      refineMosqueSplats(splatMesh);
 
       this.applyInteriorVisibility();
       this.callbacks.onSplatStatus?.({ state: 'ready', progress: 100 });
@@ -837,10 +867,18 @@ export class MosqueWorldEngine {
       this.localAvatar.setBodyVisible(true);
       this.localAvatar.update(delta, 0, this.camera.position);
 
-      const isWide = this.container.clientWidth >= 960;
-      const offsetX = isWide ? 0.72 : 0;
-      _desiredCamPos.set(offsetX, 1.24, previewZ + 2.35);
-      _desiredLookAt.set(offsetX * 0.62, 1.02, previewZ);
+      const w = this.container.clientWidth || window.innerWidth;
+      const h = Math.max(1, this.container.clientHeight || window.innerHeight);
+      const isSideSheet = w >= 768 || (w > h && w >= 560);
+      if (isSideSheet) {
+        const offsetX = w >= 1024 ? 0.72 : 0.62;
+        _desiredCamPos.set(offsetX, 1.24, previewZ + 2.4);
+        _desiredLookAt.set(offsetX * 0.62, 1.0, previewZ);
+      } else {
+        // Portrait phone: place avatar cleanly in the upper window above the bottom sheet
+        _desiredCamPos.set(0, 1.18, previewZ + 3.05);
+        _desiredLookAt.set(0, 0.56, previewZ);
+      }
 
       const damp = 1 - Math.exp(-5.0 * delta);
       this.camera.position.lerp(_desiredCamPos, damp);
@@ -945,7 +983,8 @@ export class MosqueWorldEngine {
       _currentLookAt.lerp(_desiredLookAt, 1 - Math.exp(-18 * delta));
       this.camera.lookAt(_currentLookAt);
     } else {
-      const camDist = this.playerY > 0.35 ? 2.4 : 3.6;
+      const baseCamDist = this.playerY > 0.35 ? 2.4 : 3.6;
+      const camDist = THREE.MathUtils.clamp(baseCamDist * this.touchZoomScale, 1.6, 4.8);
       const clampedPitch = THREE.MathUtils.clamp(this.camPitch, -0.32, 0.45);
       const horizDist = camDist * Math.cos(clampedPitch);
       let cx = this.playerX + Math.sin(this.camYaw) * horizDist;
@@ -1008,6 +1047,8 @@ export class MosqueWorldEngine {
   // ---------------------------------------------------------------------------
   private bindEvents() {
     window.addEventListener('resize', this.onResize);
+    window.addEventListener('orientationchange', this.onResize);
+    window.visualViewport?.addEventListener('resize', this.onResize);
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('keyup', this.onKeyUp);
 
@@ -1021,9 +1062,19 @@ export class MosqueWorldEngine {
   }
 
   private onResize = () => {
-    const w = this.container.clientWidth || window.innerWidth;
-    const h = Math.max(1, this.container.clientHeight || window.innerHeight);
+    const w = this.container.clientWidth || window.visualViewport?.width || window.innerWidth;
+    const h = Math.max(
+      1,
+      this.container.clientHeight || window.visualViewport?.height || window.innerHeight,
+    );
+    const device = detectMobileOrTablet();
+    this.isMobileDevice = device.isMobile;
+    this.isPhoneDevice = device.isPhone;
+    const maxDpr = this.isSoftwareGl ? 1 : this.isPhoneDevice ? 1.25 : this.isMobileDevice ? 1.5 : 2;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
     this.camera.aspect = w / h;
+    // Slightly wider vertical FOV on portrait phones so mosque interior feels spacious
+    this.camera.fov = w < h && this.isMobileDevice ? 64 : 58;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
   };
@@ -1039,6 +1090,17 @@ export class MosqueWorldEngine {
   };
 
   private onPointerDown = (e: PointerEvent) => {
+    if (e.pointerType === 'touch') {
+      this.activeTouchPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this.activeTouchPointers.size === 2) {
+        const pts = Array.from(this.activeTouchPointers.values());
+        this.pinchStartDist = Math.max(1, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
+        this.pinchStartZoom = this.touchZoomScale;
+        this.dragging = false;
+        this.activePointerId = null;
+        return;
+      }
+    }
     if (this.dragging) return;
     this.dragging = true;
     this.activePointerId = e.pointerId;
@@ -1048,6 +1110,17 @@ export class MosqueWorldEngine {
   };
 
   private onPointerMove = (e: PointerEvent) => {
+    if (e.pointerType === 'touch' && this.activeTouchPointers.has(e.pointerId)) {
+      this.activeTouchPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this.activeTouchPointers.size === 2 && this.inWorld && !this.tourActive && this.cameraMode === 'third') {
+        const pts = Array.from(this.activeTouchPointers.values());
+        const dist = Math.max(1, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
+        const ratio = this.pinchStartDist / dist;
+        this.touchZoomScale = THREE.MathUtils.clamp(this.pinchStartZoom * ratio, 0.65, 1.45);
+        return;
+      }
+    }
+
     if (this.dragging && e.pointerId === this.activePointerId) {
       const dx = e.clientX - this.lastPointerX;
       const dy = e.clientY - this.lastPointerY;
@@ -1056,14 +1129,14 @@ export class MosqueWorldEngine {
       this.movedDistance += Math.hypot(dx, dy);
 
       if (!this.inWorld) {
-        this.previewYaw += dx * 0.011;
+        this.previewYaw += dx * (e.pointerType === 'touch' ? 0.014 : 0.011);
         return;
       }
 
       if (!this.tourActive) {
-        const sensitivity = 0.0052;
+        const sensitivity = e.pointerType === 'touch' ? 0.0066 : 0.0052;
         this.camYaw -= dx * sensitivity;
-        const maxPitch = this.cameraMode === 'photo360' || this.cameraMode === 'first' ? 1.1 : 0.6;
+        const maxPitch = this.cameraMode === 'photo360' || this.cameraMode === 'first' ? 1.1 : 0.45;
         const minPitch = this.cameraMode === 'photo360' || this.cameraMode === 'first' ? -0.85 : -0.28;
         this.camPitch = THREE.MathUtils.clamp(
           this.camPitch + (this.cameraMode === 'third' ? dy * sensitivity : -dy * sensitivity),
@@ -1074,7 +1147,7 @@ export class MosqueWorldEngine {
       return;
     }
 
-    if (!this.inWorld) return;
+    if (!this.inWorld || e.pointerType === 'touch') return;
     const now = performance.now();
     if (now - this.lastHoverCheck > 80) {
       this.lastHoverCheck = now;
@@ -1084,11 +1157,14 @@ export class MosqueWorldEngine {
   };
 
   private onPointerUp = (e: PointerEvent) => {
+    if (e.pointerType === 'touch') {
+      this.activeTouchPointers.delete(e.pointerId);
+    }
     if (!this.dragging || e.pointerId !== this.activePointerId) return;
     this.dragging = false;
     this.activePointerId = null;
 
-    if (this.inWorld && this.movedDistance < 10) {
+    if (this.inWorld && this.movedDistance < 12) {
       const hs = this.raycastHotspots(e.clientX, e.clientY);
       if (hs) {
         this.callbacks.onHotspotSelect(hs);
@@ -1134,6 +1210,8 @@ export class MosqueWorldEngine {
     window.clearTimeout(this.frameId);
 
     window.removeEventListener('resize', this.onResize);
+    window.removeEventListener('orientationchange', this.onResize);
+    window.visualViewport?.removeEventListener('resize', this.onResize);
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('keyup', this.onKeyUp);
 

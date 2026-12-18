@@ -41,11 +41,13 @@ function createStairCarpetTexture(maxAnisotropy: number): THREE.CanvasTexture {
   ctx.fillStyle = '#073528';
   ctx.fillRect(0, 0, 512, 512);
 
-  // Subtle woven carpet fiber noise
+  // Subtle woven carpet fiber noise (deterministic hash to avoid lattice/diagonal lines)
+  let seed = 1337;
   for (let i = 0; i < 9000; i++) {
-    const x = (i * 73) % 512;
-    const y = (i * 137) % 512;
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(18, 92, 68, 0.22)' : 'rgba(2, 22, 16, 0.28)';
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    const x = seed & 511;
+    const y = (seed >>> 9) & 511;
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(18, 92, 68, 0.18)' : 'rgba(2, 22, 16, 0.22)';
     ctx.fillRect(x, y, 2, 2);
   }
 
@@ -175,10 +177,10 @@ export function buildStaircasePatchMesh(
   slab.rotation.z = slopeAngle;
   group.add(slab);
 
-  // Top landing carpet extension sealing the transition to upper floor
-  const landingGeo = trackGeo(new THREE.BoxGeometry(1.35, 0.14, width + 0.08));
+  // Top landing bridge sealing the gap between the top step and upper floor carpet without protruding past the border
+  const landingGeo = trackGeo(new THREE.BoxGeometry(0.86, 0.14, width + 0.04));
   const landing = new THREE.Mesh(landingGeo, carpetMat);
-  landing.position.set(totalRun + 0.65, totalRise - 0.07, 0);
+  landing.position.set(totalRun + 0.41, totalRise - 0.07, 0);
   landing.receiveShadow = true;
   group.add(landing);
 
