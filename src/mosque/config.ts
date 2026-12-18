@@ -57,10 +57,10 @@ export interface SplatTransformConfig {
 }
 
 /**
- * 3D Gaussian Splatting interior model served from ../3D Vista/VIDEO3_1.PLY
- * via Vite middleware (keeping the original PLY untouched in 3D Vista/).
+ * 3D Gaussian Splatting interior model (compressed SPZ from 3D Vista/VIDEO3_1.PLY,
+ * 236.5 MB -> 17.2 MB for fast web & Cloudflare Workers Static Assets delivery).
  */
-export const MOSQUE_PLY_URL: string | null = '/models/VIDEO3_1.PLY';
+export const MOSQUE_PLY_URL: string | null = '/models/VIDEO3_1.spz';
 
 /**
  * Initial alignment calibrated from VIDEO3_1.PLY vertex statistics:

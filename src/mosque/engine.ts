@@ -345,9 +345,10 @@ export class MosqueWorldEngine {
         this.splatGroup = null;
       }
 
+      const fileType = url.toLowerCase().endsWith('.spz') ? SplatFileType.SPZ : SplatFileType.PLY;
       const splatMesh = new SplatMesh({
         url,
-        fileType: SplatFileType.PLY,
+        fileType,
         onProgress: (ev) => {
           if (this.disposed) return;
           if (ev.lengthComputable && ev.total > 0) {
