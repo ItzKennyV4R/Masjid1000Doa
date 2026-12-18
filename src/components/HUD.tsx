@@ -19,12 +19,15 @@ import {
   Globe,
   HelpCircle,
   Info,
+  Layers,
   Map as MapIcon,
   Maximize2,
   Menu,
   Minimize2,
   Pause,
   Play,
+  RotateCcw,
+  SlidersHorizontal,
   User,
   X,
 } from 'lucide-react';
@@ -33,15 +36,18 @@ import {
   EMOTES,
   EmoteId,
   HotspotDef,
+  InteriorMode,
   Language,
+  SplatTransformConfig,
   TOUR_STOPS,
   TRANSLATIONS,
+  UpAxisMode,
 } from '../mosque/config';
 import { MinimapSnapshot } from '../mosque/engine';
 import { Minimap } from './Minimap';
 import { VirtualJoystick } from './VirtualJoystick';
 
-type SheetKind = null | 'menu' | 'help' | 'about';
+type SheetKind = null | 'menu' | 'help' | 'about' | 'align';
 type InputMode = 'touch' | 'mouse';
 
 interface HUDProps {
@@ -66,6 +72,14 @@ interface HUDProps {
   onEditAvatar: () => void;
   shouldShowPcHint: boolean;
   onPcHintShown: () => void;
+  interiorMode: InteriorMode;
+  splatReady: boolean;
+  onToggleInteriorMode: () => void;
+  splatTransform: SplatTransformConfig;
+  onChangeSplatTransform: (next: SplatTransformConfig) => void;
+  onResetSplatTransform: () => void;
+  stairPatchEnabled: boolean;
+  onToggleStairPatch: () => void;
 }
 
 /**
@@ -255,6 +269,14 @@ export function HUD({
   onEditAvatar,
   shouldShowPcHint,
   onPcHintShown,
+  interiorMode,
+  splatReady,
+  onToggleInteriorMode,
+  splatTransform,
+  onChangeSplatTransform,
+  onResetSplatTransform,
+  stairPatchEnabled,
+  onToggleStairPatch,
 }: HUDProps) {
   const t = TRANSLATIONS[lang];
   const [sheet, setSheet] = useState<SheetKind>(null);
@@ -575,6 +597,33 @@ export function HUD({
         <span className="text-[13px] text-white/45">{isFullscreen ? 'On' : 'Off'}</span>
       </button>
 
+      {/* Interior 3D Model Toggle (VIDEO3_1.PLY vs Procedural) */}
+      <button
+        type="button"
+        onClick={() => {
+          onToggleInteriorMode();
+        }}
+        className={menuRowClass}
+      >
+        <span className="flex items-center gap-3">
+          <Layers className="w-[18px] h-[18px] text-[#d4af37] shrink-0" />
+          <span>{t.interiorModeLabel}</span>
+        </span>
+        <span className="text-[13px] font-semibold text-[#d4af37]">
+          {interiorMode === 'splat' && splatReady ? t.interiorSplat : t.interiorProcedural}
+        </span>
+      </button>
+
+      {/* Align 3D Splat Interior */}
+      {interiorMode === 'splat' && splatReady && (
+        <button type="button" onClick={() => setSheet('align')} className={menuRowClass}>
+          <span className="flex items-center gap-3">
+            <SlidersHorizontal className="w-[18px] h-[18px] text-[#d4af37] shrink-0" />
+            <span>{t.alignSplat}</span>
+          </span>
+        </button>
+      )}
+
       {/* Bantuan (Help) */}
       <button type="button" onClick={() => setSheet('help')} className={menuRowClass}>
         <span className="flex items-center gap-3">
@@ -781,6 +830,158 @@ export function HUD({
             </div>
           </>
         ))}
+
+      {/* ALIGN 3D SPLAT INTERIOR (non-dimmed so user sees live 3D adjustments) */}
+      {sheet === 'align' && (
+        <AdaptiveCard
+          isTouch={isTouch}
+          isTour={true}
+          dimmed={false}
+          title={t.alignSplat}
+          onClose={() => setSheet(null)}
+          closeLabel={t.close}
+        >
+          <div className="space-y-3 text-[13px] text-white/90 pb-1">
+            {/* Up-Axis Mode */}
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-white/75">{lang === 'bm' ? 'Paksi Atas' : 'Up Axis'}</span>
+              <div className="flex gap-1.5">
+                {(['z-up', 'y-up', 'y-down'] as UpAxisMode[]).map((axis) => (
+                  <button
+                    key={axis}
+                    type="button"
+                    onClick={() => onChangeSplatTransform({ ...splatTransform, upAxis: axis })}
+                    className={`px-2.5 py-1 rounded-lg font-medium uppercase cursor-pointer ${
+                      splatTransform.upAxis === axis
+                        ? 'bg-[#d4af37] text-[#11151d]'
+                        : 'bg-white/8 hover:bg-white/15 text-white'
+                    }`}
+                  >
+                    {axis}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Floor Height (Y) */}
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-white/75">
+                {lang === 'bm' ? 'Aras Lantai (Y)' : 'Floor Height (Y)'}: {splatTransform.offsetY.toFixed(2)}m
+              </span>
+              <div className="flex gap-1.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    onChangeSplatTransform({
+                      ...splatTransform,
+                      offsetY: Number((splatTransform.offsetY - 0.25).toFixed(2)),
+                    })
+                  }
+                  className="px-2.5 py-1 rounded-lg bg-white/8 hover:bg-white/15 cursor-pointer"
+                >
+                  -0.25m
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onChangeSplatTransform({
+                      ...splatTransform,
+                      offsetY: Number((splatTransform.offsetY + 0.25).toFixed(2)),
+                    })
+                  }
+                  className="px-2.5 py-1 rounded-lg bg-white/8 hover:bg-white/15 cursor-pointer"
+                >
+                  +0.25m
+                </button>
+              </div>
+            </div>
+
+            {/* Rotate Yaw */}
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-white/75">
+                {lang === 'bm' ? 'Putar Arah' : 'Rotate'}: {splatTransform.yawDeg}°
+              </span>
+              <div className="flex gap-1.5">
+                {[-90, -15, 15, 90].map((deg) => (
+                  <button
+                    key={deg}
+                    type="button"
+                    onClick={() =>
+                      onChangeSplatTransform({
+                        ...splatTransform,
+                        yawDeg: (splatTransform.yawDeg + deg + 360) % 360,
+                      })
+                    }
+                    className="px-2 py-1 rounded-lg bg-white/8 hover:bg-white/15 cursor-pointer"
+                  >
+                    {deg > 0 ? `+${deg}°` : `${deg}°`}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Scale */}
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-white/75">
+                {lang === 'bm' ? 'Skala' : 'Scale'}: {splatTransform.scale.toFixed(2)}x
+              </span>
+              <div className="flex gap-1.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    onChangeSplatTransform({
+                      ...splatTransform,
+                      scale: Math.max(0.2, Number((splatTransform.scale - 0.1).toFixed(2))),
+                    })
+                  }
+                  className="px-2.5 py-1 rounded-lg bg-white/8 hover:bg-white/15 cursor-pointer"
+                >
+                  -0.1x
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onChangeSplatTransform({
+                      ...splatTransform,
+                      scale: Math.min(4.0, Number((splatTransform.scale + 0.1).toFixed(2))),
+                    })
+                  }
+                  className="px-2.5 py-1 rounded-lg bg-white/8 hover:bg-white/15 cursor-pointer"
+                >
+                  +0.1x
+                </button>
+              </div>
+            </div>
+
+            {/* Staircase 3D Restoration Patch Toggle */}
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-white/75">
+                {lang === 'bm' ? 'Tampalan Tangga 3D' : '3D Stair Patch'}
+              </span>
+              <button
+                type="button"
+                onClick={onToggleStairPatch}
+                className={`px-3 py-1 rounded-lg font-medium cursor-pointer ${
+                  stairPatchEnabled
+                    ? 'bg-[#d4af37] text-[#11151d]'
+                    : 'bg-white/8 hover:bg-white/15 text-white'
+                }`}
+              >
+                {stairPatchEnabled ? (lang === 'bm' ? 'Hidup' : 'On') : (lang === 'bm' ? 'Tutup' : 'Off')}
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={onResetSplatTransform}
+              className="w-full h-9 rounded-xl bg-white/8 hover:bg-white/15 flex items-center justify-center gap-2 text-[#d4af37] font-medium cursor-pointer"
+            >
+              <RotateCcw className="w-4 h-4" />
+              <span>{t.useDefault}</span>
+            </button>
+          </div>
+        </AdaptiveCard>
+      )}
 
       {/* HELP (BANTUAN) — Strictly tailored to current device input type */}
       {sheet === 'help' && (

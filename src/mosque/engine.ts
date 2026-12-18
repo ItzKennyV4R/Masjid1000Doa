@@ -12,6 +12,7 @@
  *  - 5-stop guided tour, clickable 8-pointed gold-star hotspots, and single-player minimap data
  */
 import * as THREE from 'three';
+import { SparkRenderer, SplatFileType, SplatMesh } from '@sparkjsdev/spark';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildProceduralMosque, loadCustomMosqueGLB, MosqueBuildResult } from './architecture';
 import { CustomCharacterStatus, MosqueAvatar } from './avatar';
@@ -19,15 +20,28 @@ import {
   AvatarConfig,
   BOY_GLB_URL,
   CameraMode,
+  DEFAULT_SPLAT_TRANSFORM,
   EmoteId,
   GIRL_GLB_URL,
   HALL_BOUNDS,
   HOTSPOTS,
   HotspotDef,
+  InteriorMode,
   MOSQUE_GLB_URL,
+  MOSQUE_PLY_URL,
+  SPLAT_HALL_BOUNDS,
+  SplatTransformConfig,
   TOUR_STOPS,
 } from './config';
 import { createContactShadowTexture } from './textures';
+import { resolveSplat25DCollision } from './splatCollision';
+import { buildStaircasePatchMesh } from './splatStairs';
+
+export interface SplatLoadStatus {
+  state: 'idle' | 'loading' | 'ready' | 'error';
+  progress: number;
+  error?: string;
+}
 
 export interface MinimapSnapshot {
   x: number;
@@ -41,6 +55,7 @@ export interface EngineCallbacks {
   onHotspotSelect: (hotspot: HotspotDef) => void;
   onOutdoorsChange?: (outdoors: boolean) => void;
   onContextLost?: (lost: boolean) => void;
+  onSplatStatus?: (status: SplatLoadStatus) => void;
 }
 
 // Pre-allocated scratch math objects (zero per-frame GC)
@@ -104,6 +119,14 @@ export class MosqueWorldEngine {
 
   private mosqueBuild: MosqueBuildResult | null = null;
   private customGlbGroup: THREE.Group | null = null;
+  private sparkRenderer: SparkRenderer | null = null;
+  private splatGroup: THREE.Group | null = null;
+  private splatMesh: SplatMesh | null = null;
+  private stairPatch: { group: THREE.Group; dispose: () => void } | null = null;
+  private stairPatchEnabled = true;
+  private splatTransform: SplatTransformConfig = { ...DEFAULT_SPLAT_TRANSFORM };
+  private interiorMode: InteriorMode = MOSQUE_PLY_URL ? 'splat' : 'procedural';
+  private defaultFog: THREE.FogExp2 | null = null;
   private activeWalkBounds = {
     minX: HALL_BOUNDS.minX,
     maxX: HALL_BOUNDS.maxX,
@@ -124,6 +147,8 @@ export class MosqueWorldEngine {
   private inWorld = false;
   private cameraMode: CameraMode = 'third';
   private playerX = 0;
+  private playerY = 0;
+  private playerTargetY = 0;
   private playerZ = 7.4;
   private playerYaw = Math.PI; // Facing -Z (toward Mihrab/Qibla)
   private camYaw = 0; // 0 looks toward -Z
@@ -160,7 +185,7 @@ export class MosqueWorldEngine {
     this.isSoftwareGl = detectSoftwareWebGL();
 
     this.renderer = new THREE.WebGLRenderer({
-      antialias: !this.isSoftwareGl,
+      antialias: false,
       powerPreference: 'high-performance',
       preserveDrawingBuffer: false,
     });
@@ -184,7 +209,19 @@ export class MosqueWorldEngine {
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x1f344d);
-    this.scene.fog = new THREE.FogExp2(0xefe6d5, 0.0045);
+    this.defaultFog = new THREE.FogExp2(0xefe6d5, 0.0045);
+    this.scene.fog = this.defaultFog;
+
+    // SparkRenderer integrates 3D Gaussian Splatting (.PLY) directly into the Three.js scene
+    // Tuned for crispness & reduced see-through gaps on 1M-splat architectural scans
+    this.sparkRenderer = new SparkRenderer({
+      renderer: this.renderer,
+      maxStdDev: Math.sqrt(8),
+      blurAmount: 0.28,
+      focalAdjustment: 1.05,
+      sortRadial: true,
+    });
+    this.scene.add(this.sparkRenderer);
 
     const aspect =
       (container.clientWidth || window.innerWidth) /
@@ -289,6 +326,168 @@ export class MosqueWorldEngine {
     this.callbacks.onLoadProgress(100, 'ready');
     this.clock.start();
     this.tick();
+
+    // Stream & mount the 3D Gaussian Splat mosque interior (VIDEO3_1.PLY) in the background
+    if (MOSQUE_PLY_URL) {
+      this.loadMosquePly(MOSQUE_PLY_URL);
+    }
+  }
+
+  public async loadMosquePly(url: string): Promise<void> {
+    this.callbacks.onSplatStatus?.({ state: 'loading', progress: 0 });
+    try {
+      if (this.splatMesh) {
+        this.splatMesh.dispose();
+        this.splatMesh = null;
+      }
+      if (this.splatGroup) {
+        this.scene.remove(this.splatGroup);
+        this.splatGroup = null;
+      }
+
+      const splatMesh = new SplatMesh({
+        url,
+        fileType: SplatFileType.PLY,
+        onProgress: (ev) => {
+          if (this.disposed) return;
+          if (ev.lengthComputable && ev.total > 0) {
+            const pct = Math.min(99, Math.round((ev.loaded / ev.total) * 100));
+            this.callbacks.onSplatStatus?.({ state: 'loading', progress: pct });
+          }
+        },
+      });
+
+      const group = new THREE.Group();
+      group.name = 'CustomMosqueSplatPLY';
+      group.add(splatMesh);
+
+      // Attach solid 3D staircase restoration patch to seal blurry/missing carpet areas on stairs
+      if (this.stairPatch) {
+        this.stairPatch.dispose();
+        this.stairPatch = null;
+      }
+      const maxAniso = this.renderer.capabilities.getMaxAnisotropy();
+      this.stairPatch = buildStaircasePatchMesh(
+        DEFAULT_SPLAT_TRANSFORM.offsetX,
+        DEFAULT_SPLAT_TRANSFORM.offsetY,
+        DEFAULT_SPLAT_TRANSFORM.offsetZ,
+        maxAniso,
+      );
+      this.stairPatch.group.visible = this.stairPatchEnabled;
+      group.add(this.stairPatch.group);
+
+      this.splatMesh = splatMesh;
+      this.splatGroup = group;
+      this.applySplatTransform();
+      this.scene.add(group);
+
+      await splatMesh.initialized;
+      if (this.disposed) {
+        splatMesh.dispose();
+        return;
+      }
+
+      this.applyInteriorVisibility();
+      this.callbacks.onSplatStatus?.({ state: 'ready', progress: 100 });
+    } catch (err) {
+      if (this.disposed) return;
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error('[Masjid1000Doa] Failed to load VIDEO3_1.PLY:', err);
+      this.interiorMode = 'procedural';
+      this.applyInteriorVisibility();
+      this.callbacks.onSplatStatus?.({ state: 'error', progress: 0, error: msg });
+    }
+  }
+
+  private applySplatTransform() {
+    if (!this.splatGroup || !this.splatMesh) return;
+    const { upAxis, offsetX, offsetY, offsetZ, yawDeg, scale } = this.splatTransform;
+
+    if (upAxis === 'z-up') {
+      this.splatMesh.rotation.set(-Math.PI / 2, 0, 0);
+    } else if (upAxis === 'y-down') {
+      this.splatMesh.rotation.set(Math.PI, 0, 0);
+    } else {
+      this.splatMesh.rotation.set(0, 0, 0);
+    }
+
+    this.splatGroup.position.set(offsetX, offsetY, offsetZ);
+    this.splatGroup.rotation.set(0, THREE.MathUtils.degToRad(yawDeg), 0);
+    this.splatGroup.scale.setScalar(scale);
+  }
+
+  private applyInteriorVisibility() {
+    const useSplat = this.interiorMode === 'splat' && Boolean(this.splatGroup && this.splatMesh?.isInitialized);
+
+    if (this.splatGroup) {
+      this.splatGroup.visible = useSplat;
+    }
+    if (this.mosqueBuild) {
+      const showProcedural = !useSplat && !this.customGlbGroup;
+      this.mosqueBuild.hallGroup.visible = showProcedural;
+      this.mosqueBuild.exteriorGroup.visible = showProcedural;
+    }
+
+    if (useSplat) {
+      this.scene.background = new THREE.Color(0x12161d);
+      this.scene.fog = null;
+      this.renderer.toneMappingExposure = 1.14;
+      this.activeWalkBounds = {
+        minX: SPLAT_HALL_BOUNDS.minX,
+        maxX: SPLAT_HALL_BOUNDS.maxX,
+        minZ: SPLAT_HALL_BOUNDS.minZ,
+        maxZ: SPLAT_HALL_BOUNDS.maxZ,
+        useObstacles: false,
+      };
+      this.playerX = THREE.MathUtils.clamp(this.playerX, SPLAT_HALL_BOUNDS.minX, SPLAT_HALL_BOUNDS.maxX);
+      this.playerZ = THREE.MathUtils.clamp(this.playerZ, SPLAT_HALL_BOUNDS.minZ, SPLAT_HALL_BOUNDS.maxZ);
+      const [safeX, safeZ, safeY] = this.resolveSplatCollisionWorld(
+        this.playerX,
+        this.playerZ,
+        this.playerY,
+      );
+      this.playerX = safeX;
+      this.playerZ = safeZ;
+      this.playerY = safeY;
+      this.playerTargetY = safeY;
+      this.localAvatar.root.position.set(this.playerX, this.playerY, this.playerZ);
+      this.localAvatar.setOutdoors(false);
+    } else if (!this.customGlbGroup) {
+      this.scene.background = new THREE.Color(0x1f344d);
+      this.scene.fog = this.defaultFog;
+      this.renderer.toneMappingExposure = 1.08;
+      this.playerY = 0;
+      this.playerTargetY = 0;
+      this.activeWalkBounds = {
+        minX: HALL_BOUNDS.minX,
+        maxX: HALL_BOUNDS.maxX,
+        minZ: HALL_BOUNDS.minZ,
+        maxZ: HALL_BOUNDS.maxZ,
+        useObstacles: true,
+      };
+    }
+    this.updateFootwearZone();
+  }
+
+  public setStairPatchEnabled(enabled: boolean) {
+    this.stairPatchEnabled = enabled;
+    if (this.stairPatch) {
+      this.stairPatch.group.visible = enabled;
+    }
+  }
+
+  public setInteriorMode(mode: InteriorMode) {
+    this.interiorMode = mode;
+    this.applyInteriorVisibility();
+  }
+
+  public updateSplatTransform(next: SplatTransformConfig) {
+    this.splatTransform = { ...next };
+    this.applySplatTransform();
+  }
+
+  public getSplatTransform(): SplatTransformConfig {
+    return { ...this.splatTransform };
   }
 
   private buildHotspots() {
@@ -406,11 +605,14 @@ export class MosqueWorldEngine {
   }
 
   public getMinimapSnapshot(): MinimapSnapshot {
+    const usingCustom =
+      Boolean(this.customGlbGroup) ||
+      (this.interiorMode === 'splat' && Boolean(this.splatMesh?.isInitialized));
     return {
       x: this.playerX,
       z: this.playerZ,
       yaw: this.camYaw,
-      usingCustomGlb: Boolean(this.customGlbGroup),
+      usingCustomGlb: usingCustom,
     };
   }
 
@@ -481,10 +683,59 @@ export class MosqueWorldEngine {
     }
   }
 
+  private resolveSplatCollisionWorld(
+    nx: number,
+    nz: number,
+    currentWorldY: number,
+  ): [number, number, number] {
+    const scale = Math.max(0.1, this.splatTransform.scale);
+    const yawRad = THREE.MathUtils.degToRad(this.splatTransform.yawDeg);
+    const cosY = Math.cos(yawRad);
+    const sinY = Math.sin(yawRad);
+    const playerRadius = 0.42;
+
+    const dx = (nx - this.splatTransform.offsetX) / scale;
+    const dz = (nz - this.splatTransform.offsetZ) / scale;
+    const lx = dx * cosY - dz * sinY + DEFAULT_SPLAT_TRANSFORM.offsetX;
+    const lz = dx * sinY + dz * cosY + DEFAULT_SPLAT_TRANSFORM.offsetZ;
+    const localY = (currentWorldY - (this.splatTransform.offsetY - DEFAULT_SPLAT_TRANSFORM.offsetY)) / scale;
+
+    const [rlx, rlz, rly] = resolveSplat25DCollision(lx, lz, localY, playerRadius / scale);
+
+    const rdx = rlx - DEFAULT_SPLAT_TRANSFORM.offsetX;
+    const rdz = rlz - DEFAULT_SPLAT_TRANSFORM.offsetZ;
+    const wx = (rdx * cosY + rdz * sinY) * scale + this.splatTransform.offsetX;
+    const wz = (-rdx * sinY + rdz * cosY) * scale + this.splatTransform.offsetZ;
+    const wy = rly * scale + (this.splatTransform.offsetY - DEFAULT_SPLAT_TRANSFORM.offsetY);
+    return [wx, wz, Math.max(0, wy)];
+  }
+
   // ---------------------------------------------------------------------------
   // Collision & Movement
   // ---------------------------------------------------------------------------
-  private resolveCollision(nx: number, nz: number): [number, number] {
+  private resolveCollision(nx: number, nz: number): [number, number, number] {
+    const useSplatCollision =
+      this.interiorMode === 'splat' && Boolean(this.splatMesh?.isInitialized);
+
+    if (useSplatCollision) {
+      // Substep movement so sprinting cannot tunnel through thin glass partitions
+      const moveDx = nx - this.playerX;
+      const moveDz = nz - this.playerZ;
+      const stepDist = Math.hypot(moveDx, moveDz);
+      const substeps = Math.max(1, Math.ceil(stepDist / 0.16));
+      const incX = moveDx / substeps;
+      const incZ = moveDz / substeps;
+      let cx = this.playerX;
+      let cz = this.playerZ;
+      let cy = this.playerTargetY;
+      for (let s = 0; s < substeps; s++) {
+        [cx, cz, cy] = this.resolveSplatCollisionWorld(cx + incX, cz + incZ, cy);
+        cx = THREE.MathUtils.clamp(cx, this.activeWalkBounds.minX, this.activeWalkBounds.maxX);
+        cz = THREE.MathUtils.clamp(cz, this.activeWalkBounds.minZ, this.activeWalkBounds.maxZ);
+      }
+      return [cx, cz, cy];
+    }
+
     let x = THREE.MathUtils.clamp(nx, this.activeWalkBounds.minX, this.activeWalkBounds.maxX);
     let z = THREE.MathUtils.clamp(nz, this.activeWalkBounds.minZ, this.activeWalkBounds.maxZ);
 
@@ -517,7 +768,7 @@ export class MosqueWorldEngine {
       }
     }
 
-    return [x, z];
+    return [x, z, 0];
   }
 
   // ---------------------------------------------------------------------------
@@ -579,15 +830,16 @@ export class MosqueWorldEngine {
         this.previewYaw += delta * 0.42;
       }
 
-      this.localAvatar.root.position.set(0, 0, 6.2);
+      const previewZ = this.interiorMode === 'splat' && this.splatMesh?.isInitialized ? 4.2 : 6.2;
+      this.localAvatar.root.position.set(0, 0, previewZ);
       this.localAvatar.root.rotation.y = this.previewYaw;
       this.localAvatar.setBodyVisible(true);
       this.localAvatar.update(delta, 0, this.camera.position);
 
       const isWide = this.container.clientWidth >= 960;
       const offsetX = isWide ? 0.72 : 0;
-      _desiredCamPos.set(offsetX, 1.24, 8.55);
-      _desiredLookAt.set(offsetX * 0.62, 1.02, 6.2);
+      _desiredCamPos.set(offsetX, 1.24, previewZ + 2.35);
+      _desiredLookAt.set(offsetX * 0.62, 1.02, previewZ);
 
       const damp = 1 - Math.exp(-5.0 * delta);
       this.camera.position.lerp(_desiredCamPos, damp);
@@ -628,13 +880,14 @@ export class MosqueWorldEngine {
 
         const nextX = this.playerX + worldDx * targetSpeed * delta;
         const nextZ = this.playerZ + worldDz * targetSpeed * delta;
-        const [resolvedX, resolvedZ] = this.resolveCollision(nextX, nextZ);
+        const [resolvedX, resolvedZ, resolvedY] = this.resolveCollision(nextX, nextZ);
 
         const actualStep = Math.hypot(resolvedX - this.playerX, resolvedZ - this.playerZ);
         moveSpeed = actualStep / Math.max(delta, 0.001);
 
         this.playerX = resolvedX;
         this.playerZ = resolvedZ;
+        this.playerTargetY = resolvedY;
 
         // Smooth turning toward movement vector
         const targetYaw = Math.atan2(worldDx, worldDz);
@@ -647,7 +900,9 @@ export class MosqueWorldEngine {
       }
     }
 
-    this.localAvatar.root.position.set(this.playerX, 0, this.playerZ);
+    // Smooth vertical stair climb interpolation
+    this.playerY += (this.playerTargetY - this.playerY) * (1 - Math.exp(-14 * delta));
+    this.localAvatar.root.position.set(this.playerX, this.playerY, this.playerZ);
     this.localAvatar.root.rotation.y = this.playerYaw;
     this.localAvatar.update(delta, moveSpeed, this.camera.position);
 
@@ -676,7 +931,7 @@ export class MosqueWorldEngine {
       _currentLookAt.lerp(_desiredLookAt, 1 - Math.exp(-14 * delta));
       this.camera.lookAt(_currentLookAt);
     } else if (this.cameraMode === 'first') {
-      _desiredCamPos.set(this.playerX, 1.62, this.playerZ);
+      _desiredCamPos.set(this.playerX, this.playerY + 1.62, this.playerZ);
       this.camera.position.lerp(_desiredCamPos, 1 - Math.exp(-18 * delta));
 
       const cosP = Math.cos(this.camPitch);
@@ -689,12 +944,16 @@ export class MosqueWorldEngine {
       _currentLookAt.lerp(_desiredLookAt, 1 - Math.exp(-18 * delta));
       this.camera.lookAt(_currentLookAt);
     } else {
-      const camDist = 3.6;
+      const camDist = this.playerY > 0.35 ? 2.4 : 3.6;
       const clampedPitch = THREE.MathUtils.clamp(this.camPitch, -0.32, 0.62);
       const horizDist = camDist * Math.cos(clampedPitch);
       let cx = this.playerX + Math.sin(this.camYaw) * horizDist;
       let cz = this.playerZ + Math.cos(this.camYaw) * horizDist;
-      const cy = THREE.MathUtils.clamp(1.62 + camDist * Math.sin(clampedPitch) + 0.45, 0.85, 5.2);
+      const cy = THREE.MathUtils.clamp(
+        this.playerY + 1.62 + camDist * Math.sin(clampedPitch) + 0.45,
+        this.playerY + 0.85,
+        this.playerY + 5.2,
+      );
 
       if (this.activeWalkBounds.useObstacles && this.playerZ < HALL_BOUNDS.hallBackZ) {
         cx = THREE.MathUtils.clamp(cx, -10.1, 10.1);
@@ -704,7 +963,7 @@ export class MosqueWorldEngine {
       _desiredCamPos.set(cx, cy, cz);
       _desiredLookAt.set(
         this.playerX - Math.sin(this.camYaw) * 1.2,
-        1.38 + Math.sin(clampedPitch) * 0.5,
+        this.playerY + 1.38 + Math.sin(clampedPitch) * 0.5,
         this.playerZ - Math.cos(this.camYaw) * 1.2,
       );
 
@@ -857,6 +1116,22 @@ export class MosqueWorldEngine {
     dom.removeEventListener('webglcontextrestored', this.onContextRestored);
 
     this.mosqueBuild?.dispose();
+    if (this.stairPatch) {
+      this.stairPatch.dispose();
+      this.stairPatch = null;
+    }
+    if (this.splatMesh) {
+      this.splatMesh.dispose();
+      this.splatMesh = null;
+    }
+    if (this.splatGroup) {
+      this.scene.remove(this.splatGroup);
+      this.splatGroup = null;
+    }
+    if (this.sparkRenderer) {
+      this.scene.remove(this.sparkRenderer);
+      this.sparkRenderer = null;
+    }
     if (this.customGlbGroup) this.disposeObject3D(this.customGlbGroup);
     this.localAvatar.dispose();
     this.disposeObject3D(this.hotspotGroup);

@@ -10,12 +10,16 @@ import {
   AvatarConfig,
   CameraMode,
   DEFAULT_AVATAR,
+  DEFAULT_SPLAT_TRANSFORM,
   EmoteId,
   HotspotDef,
+  InteriorMode,
   Language,
+  SplatTransformConfig,
   TOUR_STOPS,
+  TRANSLATIONS,
 } from './mosque/config';
-import { MinimapSnapshot, MosqueWorldEngine } from './mosque/engine';
+import { MinimapSnapshot, MosqueWorldEngine, SplatLoadStatus } from './mosque/engine';
 
 const SESSION_KEY = 'masjid-1000-doa-sp-v1';
 
@@ -52,6 +56,12 @@ export default function App() {
   const [loadPct, setLoadPct] = useState(8);
   const [loadStage, setLoadStage] = useState<'textures' | 'hall' | 'ready'>('textures');
   const [contextLost, setContextLost] = useState(false);
+  const [splatStatus, setSplatStatus] = useState<SplatLoadStatus>({ state: 'idle', progress: 0 });
+  const [interiorMode, setInteriorMode] = useState<InteriorMode>('splat');
+  const [splatTransform, setSplatTransform] = useState<SplatTransformConfig>(() => ({
+    ...DEFAULT_SPLAT_TRANSFORM,
+  }));
+  const [stairPatchEnabled, setStairPatchEnabled] = useState(true);
 
   // Camera, Tour, Hotspots
   const [cameraMode, setCameraMode] = useState<CameraMode>('third');
@@ -93,6 +103,12 @@ export default function App() {
       onContextLost: (lost) => {
         setContextLost(lost);
       },
+      onSplatStatus: (status) => {
+        setSplatStatus(status);
+        if (status.state === 'error') {
+          setInteriorMode('procedural');
+        }
+      },
     });
     engineRef.current = engine;
 
@@ -105,6 +121,18 @@ export default function App() {
   useEffect(() => {
     engineRef.current?.setCameraMode(cameraMode);
   }, [cameraMode]);
+
+  useEffect(() => {
+    engineRef.current?.setInteriorMode(interiorMode);
+  }, [interiorMode]);
+
+  useEffect(() => {
+    engineRef.current?.updateSplatTransform(splatTransform);
+  }, [splatTransform]);
+
+  useEffect(() => {
+    engineRef.current?.setStairPatchEnabled(stairPatchEnabled);
+  }, [stairPatchEnabled]);
 
   useEffect(() => {
     engineRef.current?.setTourState(tourActive, tourIndex);
@@ -184,6 +212,22 @@ export default function App() {
         </div>
       )}
 
+      {/* 3D Splat Interior Loading / Error Pill */}
+      {splatStatus.state === 'loading' && (
+        <div
+          className="fixed left-1/2 -translate-x-1/2 z-40 pointer-events-none"
+          style={{ top: 'max(12px, env(safe-area-inset-top))' }}
+        >
+          <div className="ui-glass rounded-full px-4 py-2 text-[13px] text-white/95 flex items-center gap-2.5 whitespace-nowrap">
+            <span className="w-2 h-2 rounded-full bg-[#d4af37] animate-pulse" />
+            <span>
+              {TRANSLATIONS[lang].loadingSplat}{' '}
+              {splatStatus.progress > 0 ? `${splatStatus.progress}%` : ''}
+            </span>
+          </div>
+        </div>
+      )}
+
       {!inWorld ? (
         <WelcomeScreen
           lang={lang}
@@ -229,6 +273,16 @@ export default function App() {
           }}
           shouldShowPcHint={!pcHintShown}
           onPcHintShown={() => setPcHintShown(true)}
+          interiorMode={interiorMode}
+          splatReady={splatStatus.state === 'ready'}
+          onToggleInteriorMode={() =>
+            setInteriorMode((m) => (m === 'splat' ? 'procedural' : 'splat'))
+          }
+          splatTransform={splatTransform}
+          onChangeSplatTransform={setSplatTransform}
+          onResetSplatTransform={() => setSplatTransform({ ...DEFAULT_SPLAT_TRANSFORM })}
+          stairPatchEnabled={stairPatchEnabled}
+          onToggleStairPatch={() => setStairPatchEnabled((v) => !v)}
         />
       )}
     </main>

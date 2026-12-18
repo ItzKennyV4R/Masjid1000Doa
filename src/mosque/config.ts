@@ -44,6 +44,45 @@ export type EmoteId =
   | 'salam';
 
 export type CameraMode = 'third' | 'first' | 'photo360';
+export type InteriorMode = 'splat' | 'procedural';
+export type UpAxisMode = 'z-up' | 'y-up' | 'y-down';
+
+export interface SplatTransformConfig {
+  upAxis: UpAxisMode;
+  offsetX: number;
+  offsetY: number;
+  offsetZ: number;
+  yawDeg: number;
+  scale: number;
+}
+
+/**
+ * 3D Gaussian Splatting interior model served from ../3D Vista/VIDEO3_1.PLY
+ * via Vite middleware (keeping the original PLY untouched in 3D Vista/).
+ */
+export const MOSQUE_PLY_URL: string | null = '/models/VIDEO3_1.PLY';
+
+/**
+ * Initial alignment calibrated from VIDEO3_1.PLY vertex statistics:
+ *  - +Z is Up (floor p05 = -0.011m, ceiling p95 = 7.37m, dome max = 10.58m)
+ *  - X spans [-7.06, +6.62] (~13.7m wide), Y spans [-14.04, +7.43] (~21.5m long)
+ */
+export const DEFAULT_SPLAT_TRANSFORM: SplatTransformConfig = {
+  upAxis: 'z-up',
+  offsetX: 0.22,
+  offsetY: 0.02,
+  offsetZ: -3.3,
+  yawDeg: 0,
+  scale: 1.0,
+};
+
+/** Walkable interior bounds matching the VIDEO3_1.PLY mosque hall (ground + upper prayer hall) */
+export const SPLAT_HALL_BOUNDS = {
+  minX: -7.0,
+  maxX: 6.6,
+  minZ: -11.0,
+  maxZ: 10.2,
+};
 
 /**
  * Optional paths to hosted .glb files in /public.
@@ -565,6 +604,12 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     qiblaLabel: 'KIBLAT',
     outdoorsBadge: 'Di Luar (Berkasut)',
     indoorsBadge: 'Dalam Dewan',
+    interiorModeLabel: 'Dalaman Masjid',
+    interiorSplat: '3D Scan (PLY)',
+    interiorProcedural: 'Dewan Asal',
+    alignSplat: 'Laras Model 3D',
+    loadingSplat: 'Memuatkan model 3D dalaman...',
+    splatError: 'Model 3D PLY gagal dimuatkan (guna dewan asal).',
   },
   en: {
     welcomeSubtitle: 'Welcome to Masjid 1000 Doa, an interactive 3D sanctuary. Choose your character, customise modest attire, and explore the prayer hall.',
@@ -633,5 +678,11 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     qiblaLabel: 'QIBLA',
     outdoorsBadge: 'Courtyard (Sandals)',
     indoorsBadge: 'Prayer Hall',
+    interiorModeLabel: 'Mosque Interior',
+    interiorSplat: '3D Scan (PLY)',
+    interiorProcedural: 'Procedural Hall',
+    alignSplat: 'Align 3D Model',
+    loadingSplat: 'Loading 3D interior scan...',
+    splatError: 'Failed to load 3D PLY scan (using procedural hall).',
   },
 };

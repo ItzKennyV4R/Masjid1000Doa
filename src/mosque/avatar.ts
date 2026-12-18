@@ -2196,7 +2196,7 @@ export class MosqueAvatar {
       this.applyCustomProceduralPose(dt, moveSpeed);
     }
 
-    // Simple Foot IK / Grounding for procedural humanoid
+    // Simple Foot IK / Grounding for procedural humanoid (relative to current floor elevation)
     if (
       !this.customModelRoot &&
       this.hipsBone &&
@@ -2208,9 +2208,10 @@ export class MosqueAvatar {
       this.root.updateMatrixWorld(true);
       this.leftFootBone.getWorldPosition(_footWorldL);
       this.rightFootBone.getWorldPosition(_footWorldR);
+      const groundY = this.root.position.y;
       const lowestFootY = Math.min(_footWorldL.y, _footWorldR.y) - 0.04;
-      if (lowestFootY < 0.002) {
-        this.hipsBone.position.y += -lowestFootY;
+      if (lowestFootY < groundY + 0.002) {
+        this.hipsBone.position.y += groundY - lowestFootY;
       }
     }
 
@@ -2260,7 +2261,7 @@ export class MosqueAvatar {
 
         if (Math.abs(relYaw) < 1.15) {
           targetYaw = THREE.MathUtils.clamp(relYaw, -0.46, 0.46);
-          const eyeHeight = 1.56 * this.config.height;
+          const eyeHeight = this.root.position.y + 1.56 * this.config.height;
           targetPitch = THREE.MathUtils.clamp(
             -Math.atan2(lookAtTarget.y - eyeHeight, Math.hypot(_localTarget.x, _localTarget.z)),
             -0.2,
