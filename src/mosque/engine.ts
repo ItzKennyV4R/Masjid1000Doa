@@ -688,12 +688,12 @@ export class MosqueWorldEngine {
     nx: number,
     nz: number,
     currentWorldY: number,
+    radius = 0.42,
   ): [number, number, number] {
     const scale = Math.max(0.1, this.splatTransform.scale);
     const yawRad = THREE.MathUtils.degToRad(this.splatTransform.yawDeg);
     const cosY = Math.cos(yawRad);
     const sinY = Math.sin(yawRad);
-    const playerRadius = 0.42;
 
     const dx = (nx - this.splatTransform.offsetX) / scale;
     const dz = (nz - this.splatTransform.offsetZ) / scale;
@@ -701,7 +701,7 @@ export class MosqueWorldEngine {
     const lz = dx * sinY + dz * cosY + DEFAULT_SPLAT_TRANSFORM.offsetZ;
     const localY = (currentWorldY - (this.splatTransform.offsetY - DEFAULT_SPLAT_TRANSFORM.offsetY)) / scale;
 
-    const [rlx, rlz, rly] = resolveSplat25DCollision(lx, lz, localY, playerRadius / scale);
+    const [rlx, rlz, rly] = resolveSplat25DCollision(lx, lz, localY, radius / scale);
 
     const rdx = rlx - DEFAULT_SPLAT_TRANSFORM.offsetX;
     const rdz = rlz - DEFAULT_SPLAT_TRANSFORM.offsetZ;
@@ -946,17 +946,45 @@ export class MosqueWorldEngine {
       this.camera.lookAt(_currentLookAt);
     } else {
       const camDist = this.playerY > 0.35 ? 2.4 : 3.6;
-      const clampedPitch = THREE.MathUtils.clamp(this.camPitch, -0.32, 0.62);
+      const clampedPitch = THREE.MathUtils.clamp(this.camPitch, -0.32, 0.45);
       const horizDist = camDist * Math.cos(clampedPitch);
       let cx = this.playerX + Math.sin(this.camYaw) * horizDist;
       let cz = this.playerZ + Math.cos(this.camYaw) * horizDist;
+      const maxCamHeight =
+        this.interiorMode === 'splat'
+          ? this.playerY > 0.35
+            ? 2.5
+            : 2.95
+          : 5.2;
       const cy = THREE.MathUtils.clamp(
-        this.playerY + 1.62 + camDist * Math.sin(clampedPitch) + 0.45,
+        this.playerY + 1.58 + camDist * Math.sin(clampedPitch) + 0.32,
         this.playerY + 0.85,
-        this.playerY + 5.2,
+        this.playerY + maxCamHeight,
       );
 
-      if (this.activeWalkBounds.useObstacles && this.playerZ < HALL_BOUNDS.hallBackZ) {
+      let cameraHitWall = false;
+      if (this.interiorMode === 'splat' && this.splatMesh?.isInitialized) {
+        // Spring-arm camera collision: pull camera forward if it would clip behind a splat wall
+        const steps = 12;
+        let safeCamX = this.playerX;
+        let safeCamZ = this.playerZ;
+        for (let i = 1; i <= steps; i++) {
+          const t = i / steps;
+          const tx = this.playerX + (cx - this.playerX) * t;
+          const tz = this.playerZ + (cz - this.playerZ) * t;
+          const [rx, rz] = this.resolveSplatCollisionWorld(tx, tz, this.playerY, 0.22);
+          if (Math.hypot(rx - tx, rz - tz) > 0.06) {
+            safeCamX = rx;
+            safeCamZ = rz;
+            cameraHitWall = true;
+            break;
+          }
+          safeCamX = rx;
+          safeCamZ = rz;
+        }
+        cx = safeCamX;
+        cz = safeCamZ;
+      } else if (this.activeWalkBounds.useObstacles && this.playerZ < HALL_BOUNDS.hallBackZ) {
         cx = THREE.MathUtils.clamp(cx, -10.1, 10.1);
         cz = THREE.MathUtils.clamp(cz, -10.1, 10.3);
       }
@@ -968,7 +996,8 @@ export class MosqueWorldEngine {
         this.playerZ - Math.cos(this.camYaw) * 1.2,
       );
 
-      this.camera.position.lerp(_desiredCamPos, camDamp);
+      const posDamp = cameraHitWall ? 1 - Math.exp(-20 * delta) : camDamp;
+      this.camera.position.lerp(_desiredCamPos, posDamp);
       _currentLookAt.lerp(_desiredLookAt, 1 - Math.exp(-12 * delta));
       this.camera.lookAt(_currentLookAt);
     }

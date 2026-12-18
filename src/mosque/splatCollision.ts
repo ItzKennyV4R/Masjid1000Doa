@@ -53,7 +53,7 @@ function isInTopStairExit(ix: number, iz: number): boolean {
   const cx = minX + (ix + 0.5) * cellSize;
   const cz = minZ + (iz + 0.5) * cellSize;
   const { along, across } = projectToStair(cx, cz);
-  return along >= STAIR_LEN - 0.55 && along <= STAIR_LEN + 0.95 && Math.abs(across) <= STAIR_HALF_WIDTH + 0.25;
+  return along >= STAIR_LEN - 1.05 && along <= STAIR_LEN + 0.95 && Math.abs(across) <= STAIR_HALF_WIDTH;
 }
 
 function isSolidInGrid(
@@ -143,9 +143,13 @@ export function resolveSplat25DCollision(
   const maxAcross = Math.max(0.24, STAIR_HALF_WIDTH - 0.16);
 
   // 1. UPPER FLOOR (Tingkat Atas, Y = 4.31m)
-  if (currentY >= UPPER_FLOOR_Y - 0.65) {
+  if (currentY >= UPPER_FLOOR_Y - 0.20) {
     // Stepping back onto the top of the staircase to go downstairs
-    if (along >= STAIR_LEN - 0.85 && along <= STAIR_LEN - 0.12 && Math.abs(across) <= STAIR_HALF_WIDTH) {
+    if (
+      along >= STAIR_LEN - 1.20 &&
+      along <= STAIR_LEN - 0.20 &&
+      Math.abs(across) <= STAIR_HALF_WIDTH
+    ) {
       const clampedAcross = Math.max(-maxAcross, Math.min(maxAcross, across));
       const [sx, sz] = unprojectFromStair(along, clampedAcross);
       const t = Math.max(0, Math.min(1, along / STAIR_LEN));

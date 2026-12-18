@@ -274,6 +274,8 @@ interface CustomPartRig {
   rightUpLeg?: ProceduralPartRef;
   leftLeg?: ProceduralPartRef;
   rightLeg?: ProceduralPartRef;
+  leftFoot?: ProceduralPartRef;
+  rightFoot?: ProceduralPartRef;
 }
 
 interface TintedClothMaterial {
@@ -365,6 +367,12 @@ export class MosqueAvatar {
   private customWalkPhase = 0;
   private customIdleTime = 0;
   private customClothMaterials: TintedClothMaterial[] = [];
+  private customBottomMaterials: TintedClothMaterial[] = [];
+  private customTopMeshes: THREE.Object3D[] = [];
+  private customBottomMeshes: THREE.Object3D[] = [];
+  private customFootwearMeshes: THREE.Object3D[] = [];
+  private customOutfitHolders: THREE.Group[] = [];
+  private customIsRpmPose = false;
   private customHeadwearHolder = new THREE.Group();
   private morphMeshes: THREE.Mesh[] = [];
   private customMorphValues = new Map<string, number>();
@@ -596,7 +604,7 @@ export class MosqueAvatar {
     // Legs (attached to Hips at y = 0.90m → 0.44m thigh + 0.42m shin + 0.04m ankle/sole = 0.90m)
     const leftThigh = new THREE.Bone();
     leftThigh.name = 'LeftThigh';
-    leftThigh.position.set(-0.1, -0.02, 0);
+    leftThigh.position.set(-0.104, -0.02, 0);
     hips.add(leftThigh);
 
     const leftShin = new THREE.Bone();
@@ -611,7 +619,7 @@ export class MosqueAvatar {
 
     const rightThigh = new THREE.Bone();
     rightThigh.name = 'RightThigh';
-    rightThigh.position.set(0.1, -0.02, 0);
+    rightThigh.position.set(0.104, -0.02, 0);
     hips.add(rightThigh);
 
     const rightShin = new THREE.Bone();
@@ -652,10 +660,10 @@ export class MosqueAvatar {
     const neckMesh = new THREE.Mesh(
       createLathe(
         [
-          [0.064, -0.02],
-          [0.052, 0.018],
-          [0.047, 0.062],
-          [0.049, 0.105],
+          [0.068, -0.02],
+          [0.058, 0.018],
+          [0.053, 0.062],
+          [0.055, 0.105],
         ],
         limbSeg,
       ),
@@ -946,7 +954,7 @@ export class MosqueAvatar {
 
     // Subtle shoulder & hip anatomical framing
     if (this.bones.LeftUpperArm && this.bones.RightUpperArm) {
-      const shoulderX = c.gender === 'female' ? 0.178 : 0.206;
+      const shoulderX = c.gender === 'female' ? 0.186 : 0.218;
       this.bones.LeftUpperArm.position.x = -shoulderX;
       this.bones.RightUpperArm.position.x = shoulderX;
     }
@@ -1021,6 +1029,35 @@ export class MosqueAvatar {
       this.hairHolder.add(temple);
     }
 
+    // Neat sculpted jawline beard & moustache for male avatar
+    if (this.config.gender === 'male' && !this.isRemoteLod) {
+      const chinBeard = new THREE.Mesh(
+        new THREE.SphereGeometry(0.034, 12, 10),
+        this.hairMat,
+      );
+      chinBeard.scale.set(1.05, 0.72, 0.85);
+      chinBeard.position.set(0, 0.036, 0.058);
+      this.hairHolder.add(chinBeard);
+
+      for (const side of [-1, 1]) {
+        const jawBeard = new THREE.Mesh(
+          new THREE.CapsuleGeometry(0.011, 0.042, 4, 6),
+          this.hairMat,
+        );
+        jawBeard.position.set(side * 0.042, 0.056, 0.046);
+        jawBeard.rotation.set(0.45, side * -0.35, side * 0.55);
+        this.hairHolder.add(jawBeard);
+      }
+
+      const moustache = new THREE.Mesh(
+        new THREE.CapsuleGeometry(0.0048, 0.026, 4, 6),
+        this.hairMat,
+      );
+      moustache.rotation.z = Math.PI / 2;
+      moustache.position.set(0, 0.076, 0.079);
+      this.hairHolder.add(moustache);
+    }
+
     if (hairStyle === 'parted' && !underHat) {
       const sweep = new THREE.Mesh(new THREE.CapsuleGeometry(0.017, 0.072, 4, 8), this.hairMat);
       sweep.position.set(0.014, 0.194, 0.044);
@@ -1069,24 +1106,24 @@ export class MosqueAvatar {
     const isFemale = gender === 'female';
 
     // 1. Torso Garment (fitted on Spine bone, spans waist y=0 to shoulder y=0.45)
-    const chestW = isFemale ? 0.156 : 0.184;
-    const waistW = isFemale ? 0.132 : 0.152;
+    const chestW = isFemale ? 0.182 : 0.214;
+    const waistW = isFemale ? 0.146 : 0.172;
     const torsoProfile: Array<[number, number]> =
       outfit === 'telekung'
         ? [
-            [0.24, -0.08], // flowing telekung cape hem
-            [0.22, 0.08],
-            [0.195, 0.24],
-            [0.17, 0.39],
-            [0.08, 0.455],
+            [0.25, -0.08], // flowing telekung cape hem
+            [0.23, 0.08],
+            [0.205, 0.24],
+            [0.18, 0.39],
+            [0.085, 0.455],
           ]
         : [
-            [waistW + 0.018, -0.04],
-            [waistW + 0.008, 0.08],
+            [waistW + 0.016, -0.04],
+            [waistW + 0.006, 0.08],
             [chestW * 0.94, 0.22],
             [chestW, 0.36],
-            [chestW * 0.82, 0.43],
-            [0.068, 0.455],
+            [chestW * 0.84, 0.43],
+            [0.074, 0.455],
           ];
 
     const torsoMesh = new THREE.Mesh(createLathe(torsoProfile, seg), this.primaryClothMat);
@@ -1123,21 +1160,26 @@ export class MosqueAvatar {
     }
 
     // 2. Full-Length Long Sleeves (skinned to Left/Right UpperArm & ForeArm)
-    const sleeveWide = outfit === 'abaya' || outfit === 'telekung' || outfit === 'baju_kurung' ? 1.24 : 1.0;
+    const sleeveWide =
+      outfit === 'abaya' || outfit === 'telekung' || outfit === 'baju_kurung'
+        ? 1.2
+        : isFemale
+          ? 0.92
+          : 1.0;
     const upperSleeveGeo = createLathe(
       [
-        [0.048 * sleeveWide, -0.29],
-        [0.056 * sleeveWide, -0.15],
-        [0.064 * sleeveWide, -0.02],
-        [0.05 * sleeveWide, 0.025],
+        [0.056 * sleeveWide, -0.29],
+        [0.066 * sleeveWide, -0.15],
+        [0.074 * sleeveWide, -0.01],
+        [0.06 * sleeveWide, 0.032],
       ],
       limbSeg,
     );
     const lowerSleeveGeo = createLathe(
       [
-        [0.042 * sleeveWide, -0.24],
-        [0.045 * sleeveWide, -0.12],
-        [0.05 * sleeveWide, 0.01],
+        [0.045 * sleeveWide, -0.24],
+        [0.051 * sleeveWide, -0.12],
+        [0.057 * sleeveWide, 0.01],
       ],
       limbSeg,
     );
@@ -1146,6 +1188,13 @@ export class MosqueAvatar {
       const uMesh = new THREE.Mesh(upperSleeveGeo.clone(), this.primaryClothMat);
       uMesh.castShadow = true;
       upperH.add(uMesh);
+
+      const shoulderCap = new THREE.Mesh(
+        new THREE.SphereGeometry(0.068 * sleeveWide, 10, 10),
+        this.primaryClothMat,
+      );
+      shoulderCap.scale.set(1.0, 0.95, 0.95);
+      upperH.add(shoulderCap);
 
       const lMesh = new THREE.Mesh(lowerSleeveGeo.clone(), this.primaryClothMat);
       lMesh.castShadow = true;
@@ -1224,15 +1273,15 @@ export class MosqueAvatar {
       const pelvis = new THREE.Mesh(
         createLathe(
           [
-            [0.162, -0.14],
-            [0.168, -0.02],
-            [0.158, 0.1],
+            [0.18, -0.14],
+            [0.188, -0.02],
+            [0.174, 0.1],
           ],
           seg,
         ),
         trouserMat,
       );
-      pelvis.scale.set(1.05, 1.0, 0.82);
+      pelvis.scale.set(isFemale ? 1.12 : 1.06, 1.0, 0.82);
       pelvis.castShadow = true;
       this.hipGarmentHolder.add(pelvis);
 
@@ -1241,9 +1290,9 @@ export class MosqueAvatar {
         const samping = new THREE.Mesh(
           createLathe(
             [
-              [0.198, -0.36],
-              [0.19, -0.16],
-              [0.175, 0.06],
+              [0.214, -0.36],
+              [0.205, -0.16],
+              [0.19, 0.06],
             ],
             seg,
           ),
@@ -1256,9 +1305,9 @@ export class MosqueAvatar {
         const kurtaHem = new THREE.Mesh(
           createLathe(
             [
-              [0.196, -0.34],
-              [0.184, -0.14],
-              [0.166, 0.08],
+              [0.212, -0.34],
+              [0.2, -0.14],
+              [0.182, 0.08],
             ],
             seg,
           ),
@@ -1279,17 +1328,17 @@ export class MosqueAvatar {
   private buildTrouserLegs(limbSeg: number, mat: THREE.Material) {
     const thighGeo = createLathe(
       [
-        [0.064, -0.43],
-        [0.074, -0.22],
-        [0.088, 0.0],
+        [0.072, -0.43],
+        [0.088, -0.22],
+        [0.102, 0.0],
       ],
       limbSeg,
     );
     const shinGeo = createLathe(
       [
-        [0.054, -0.4],
-        [0.06, -0.2],
-        [0.065, 0.02],
+        [0.056, -0.4],
+        [0.068, -0.2],
+        [0.074, 0.02],
       ],
       limbSeg,
     );
@@ -1680,6 +1729,11 @@ export class MosqueAvatar {
 
     this.morphMeshes = [];
     this.customClothMaterials = [];
+    this.customBottomMaterials = [];
+    this.customTopMeshes = [];
+    this.customBottomMeshes = [];
+    this.customFootwearMeshes = [];
+    this.customIsRpmPose = false;
     this.customPartRig = {};
     this.customTriangleCount = 0;
     this.customHasSkeleton = false;
@@ -1726,12 +1780,25 @@ export class MosqueAvatar {
         else if (/(right|r_|_r|r\.).*(upleg|thigh|hip)/i.test(name)) recordPart('rightUpLeg', child);
         else if (/(left|l_|_l|l\.).*(leg|shin|calf|knee)/i.test(name)) recordPart('leftLeg', child);
         else if (/(right|r_|_r|r\.).*(leg|shin|calf|knee)/i.test(name)) recordPart('rightLeg', child);
+        else if (/(left|l_|_l|l\.).*foot/i.test(name)) recordPart('leftFoot', child);
+        else if (/(right|r_|_r|r\.).*foot/i.test(name)) recordPart('rightFoot', child);
+      }
+
+      if (/wolf3d_/i.test(name)) {
+        this.customIsRpmPose = true;
       }
 
       if ((child as THREE.Mesh).isMesh) {
         const mesh = child as THREE.Mesh;
         mesh.castShadow = true;
         mesh.receiveShadow = true;
+
+        const isTopMesh = /outfit_top|shirt|jacket|hoodie|top$/i.test(name);
+        const isBottomMesh = /outfit_bottom|pant|trouser|bottom$/i.test(name);
+        const isFootwearMesh = /outfit_footwear|shoe|sneaker|footwear$/i.test(name);
+        if (isTopMesh) this.customTopMeshes.push(mesh);
+        if (isBottomMesh) this.customBottomMeshes.push(mesh);
+        if (isFootwearMesh) this.customFootwearMeshes.push(mesh);
 
         const geom = mesh.geometry;
         if (geom) {
@@ -1757,7 +1824,14 @@ export class MosqueAvatar {
           const isExplicitCloth = clothHintPattern.test(combinedName);
 
           if (isExplicitCloth && !isSkinOrFace) {
-            if (!this.customClothMaterials.some((e) => e.material === std)) {
+            if (isBottomMesh) {
+              if (!this.customBottomMaterials.some((e) => e.material === std)) {
+                this.customBottomMaterials.push({
+                  material: std,
+                  originalColor: std.color.clone(),
+                });
+              }
+            } else if (!isFootwearMesh && !this.customClothMaterials.some((e) => e.material === std)) {
               this.customClothMaterials.push({
                 material: std,
                 originalColor: std.color.clone(),
@@ -1787,9 +1861,10 @@ export class MosqueAvatar {
     this.lookPitch = 0;
     this.characterScaleGroup.add(model);
 
-    // Mount separate modest headwear / veil holder on the GLB's head bone or crown anchor
+    // Mount separate modest headwear / veil holder & tailored traditional outfit overlays
     this.attachCustomHeadwearAnchor(model, targetHeight);
     this.rebuildCustomHeadwear();
+    this.rebuildCustomOutfitAndFootwear();
     this.applyCustomClothingTint();
 
     // Bind AnimationMixer if the uploaded GLB ships with skeletal clips
@@ -1857,12 +1932,236 @@ export class MosqueAvatar {
     this.headwearHolder = savedHolder;
   }
 
+  private clearCustomOutfitHolders() {
+    for (const holder of this.customOutfitHolders) {
+      this.clearGroup(holder);
+      holder.parent?.remove(holder);
+    }
+    this.customOutfitHolders = [];
+  }
+
+  private attachHolderToBone(bone: THREE.Object3D): THREE.Group {
+    bone.updateWorldMatrix(true, false);
+    const worldScale = new THREE.Vector3();
+    bone.getWorldScale(worldScale);
+    const invS = 1 / Math.max(0.01, worldScale.y);
+    const holder = new THREE.Group();
+    holder.scale.setScalar(invS);
+    bone.add(holder);
+    this.customOutfitHolders.push(holder);
+    return holder;
+  }
+
+  /**
+   * Swaps between the GLB's casual hoodie/sneakers and tailored traditional
+   * mosque attire (Baju Melayu + Sampin Songket, Kurta, or Thobe) + indoor socks/barefoot.
+   */
+  private rebuildCustomOutfitAndFootwear() {
+    if (!this.customModelRoot) return;
+    this.clearCustomOutfitHolders();
+
+    const { outfit, indoorFootwear } = this.config;
+    const isTraditional =
+      outfit === 'baju_melayu' ||
+      outfit === 'kurta' ||
+      outfit === 'thobe' ||
+      outfit === 'abaya' ||
+      outfit === 'baju_kurung' ||
+      outfit === 'telekung' ||
+      outfit === 'tunic_skirt';
+
+    // Toggle GLB's built-in hoodie & trousers
+    for (const m of this.customTopMeshes) {
+      m.visible = !isTraditional;
+    }
+    for (const m of this.customBottomMeshes) {
+      m.visible = outfit !== 'thobe' && outfit !== 'abaya' && outfit !== 'telekung';
+    }
+    for (const m of this.customFootwearMeshes) {
+      m.visible = this.isOutdoors;
+    }
+
+    const rig = this.customPartRig;
+    const limbSeg = this.isRemoteLod ? 8 : 14;
+    const seg = this.isRemoteLod ? 10 : 18;
+
+    if (isTraditional && rig.spine) {
+      const torsoHolder = this.attachHolderToBone(rig.spine.obj);
+      const chestW = 0.21;
+      const waistW = 0.165;
+      const torsoGeo = createLathe(
+        [
+          [waistW + 0.012, -0.06],
+          [waistW, 0.08],
+          [chestW * 0.94, 0.24],
+          [chestW * 0.88, 0.34],
+          [0.084, 0.41],
+        ],
+        seg,
+      );
+      const torsoMesh = new THREE.Mesh(torsoGeo, this.primaryClothMat);
+      torsoMesh.scale.set(1.06, 1.0, 0.78);
+      torsoMesh.castShadow = true;
+      torsoMesh.receiveShadow = true;
+      torsoHolder.add(torsoMesh);
+
+      // Cekak Musang collar + gold trim & button placket
+      const collar = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.068, 0.075, 0.04, 16),
+        this.primaryClothMat,
+      );
+      collar.position.set(0, 0.43, 0.005);
+      torsoHolder.add(collar);
+
+      const trim = new THREE.Mesh(
+        new THREE.TorusGeometry(0.069, 0.0045, 6, 18),
+        this.goldMat,
+      );
+      trim.rotation.x = Math.PI / 2;
+      trim.position.set(0, 0.448, 0.005);
+      torsoHolder.add(trim);
+
+      const placket = new THREE.Mesh(
+        new THREE.BoxGeometry(0.02, 0.14, 0.014),
+        this.goldMat,
+      );
+      placket.position.set(0, 0.335, chestW * 0.74);
+      torsoHolder.add(placket);
+
+      // Long sleeves aligned with RPM/Mixamo +Y arm bone direction
+      const upperSleeveGeo = createLathe(
+        [
+          [0.056, -0.02],
+          [0.064, 0.04],
+          [0.056, 0.16],
+          [0.048, 0.29],
+        ],
+        limbSeg,
+      );
+      const lowerSleeveGeo = createLathe(
+        [
+          [0.05, -0.01],
+          [0.046, 0.11],
+          [0.042, 0.24],
+        ],
+        limbSeg,
+      );
+
+      const addArmSleeves = (upperBone?: ProceduralPartRef, lowerBone?: ProceduralPartRef) => {
+        if (upperBone) {
+          const uh = this.attachHolderToBone(upperBone.obj);
+          const um = new THREE.Mesh(upperSleeveGeo.clone(), this.primaryClothMat);
+          um.castShadow = true;
+          uh.add(um);
+        }
+        if (lowerBone) {
+          const lh = this.attachHolderToBone(lowerBone.obj);
+          const lm = new THREE.Mesh(lowerSleeveGeo.clone(), this.primaryClothMat);
+          lm.castShadow = true;
+          lh.add(lm);
+          if (outfit === 'baju_melayu') {
+            const cuff = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.044, 0.044, 0.018, 12),
+              this.goldMat,
+            );
+            cuff.position.y = 0.228;
+            lh.add(cuff);
+          }
+        }
+      };
+
+      addArmSleeves(rig.leftArm, rig.leftForeArm);
+      addArmSleeves(rig.rightArm, rig.rightForeArm);
+      upperSleeveGeo.dispose();
+      lowerSleeveGeo.dispose();
+
+      // Lower garment on Hips: Sampin Songket (Baju Melayu), Kurta hem, or Thobe robe
+      if (rig.hips) {
+        const hipHolder = this.attachHolderToBone(rig.hips.obj);
+        if (outfit === 'baju_melayu') {
+          const samping = new THREE.Mesh(
+            createLathe(
+              [
+                [0.205, -0.35],
+                [0.195, -0.15],
+                [0.18, 0.06],
+              ],
+              seg,
+            ),
+            this.songketMat,
+          );
+          samping.scale.set(1.06, 1.0, 0.84);
+          samping.castShadow = true;
+          hipHolder.add(samping);
+        } else if (outfit === 'kurta') {
+          const kurtaHem = new THREE.Mesh(
+            createLathe(
+              [
+                [0.202, -0.34],
+                [0.19, -0.14],
+                [0.172, 0.07],
+              ],
+              seg,
+            ),
+            this.primaryClothMat,
+          );
+          kurtaHem.scale.set(1.06, 1.0, 0.83);
+          kurtaHem.castShadow = true;
+          hipHolder.add(kurtaHem);
+        } else {
+          // Flowing Thobe / Jubah robe
+          const skirt = new THREE.Mesh(
+            createLathe(
+              [
+                [0.25, -0.86],
+                [0.225, -0.6],
+                [0.2, -0.34],
+                [0.18, -0.08],
+                [0.165, 0.07],
+              ],
+              seg,
+            ),
+            this.primaryClothMat,
+          );
+          skirt.scale.set(1.05, 1.0, 0.84);
+          skirt.castShadow = true;
+          hipHolder.add(skirt);
+        }
+      }
+    }
+
+    // Indoor barefoot / socks inside the prayer hall when GLB sneakers are hidden
+    if (!this.isOutdoors && (rig.leftFoot || rig.rightFoot)) {
+      const footMat = indoorFootwear === 'socks' ? this.sockMat : this.skinMat;
+      const addIndoorFoot = (footBone?: ProceduralPartRef) => {
+        if (!footBone) return;
+        const fh = this.attachHolderToBone(footBone.obj);
+        const footMesh = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.19, 0.055), footMat);
+        footMesh.position.set(0, 0.06, 0.01);
+        footMesh.castShadow = true;
+        fh.add(footMesh);
+      };
+      addIndoorFoot(rig.leftFoot);
+      addIndoorFoot(rig.rightFoot);
+    }
+  }
+
   private applyCustomClothingTint() {
-    if (!this.customModelRoot || this.customClothMaterials.length === 0) return;
+    if (!this.customModelRoot) return;
     _tintTarget.set(this.config.primaryColor);
     for (const entry of this.customClothMaterials) {
       // Blend toward user's chosen garment colour while preserving original shading richness
       entry.material.color.copy(entry.originalColor).lerp(_tintTarget, 0.72);
+      entry.material.needsUpdate = true;
+    }
+
+    const bottomColorHex =
+      this.config.outfit === 'baju_melayu' || this.config.outfit === 'thobe'
+        ? this.config.primaryColor
+        : this.config.secondaryColor;
+    _tintTarget.set(bottomColorHex);
+    for (const entry of this.customBottomMaterials) {
+      entry.material.color.copy(entry.originalColor).lerp(_tintTarget, 0.78);
       entry.material.needsUpdate = true;
     }
   }
@@ -1901,6 +2200,8 @@ export class MosqueAvatar {
     let bodyPitch = 0;
     let bodyYawOffset = 0;
 
+    const armRelaxX = this.customIsRpmPose ? 0.38 : 0;
+
     if (state === 'walk' || state === 'run') {
       const freq = state === 'run' ? 11.5 : 7.2;
       this.customWalkPhase += dt * freq;
@@ -1913,13 +2214,13 @@ export class MosqueAvatar {
       setPartEuler(rig.rightUpLeg, -swing, 0, 0);
       setPartEuler(rig.leftLeg, Math.max(0, -swing * 0.7), 0, 0);
       setPartEuler(rig.rightLeg, Math.max(0, swing * 0.7), 0, 0);
-      setPartEuler(rig.leftArm, -swing * 0.75, 0, 0.06);
-      setPartEuler(rig.rightArm, swing * 0.75, 0, -0.06);
+      setPartEuler(rig.leftArm, armRelaxX - swing * 0.75, 0, 0.06);
+      setPartEuler(rig.rightArm, armRelaxX + swing * 0.75, 0, -0.06);
       setPartEuler(rig.spine, 0.04, Math.sin(this.customWalkPhase) * 0.06, 0);
     } else if (state === 'idle') {
       setPartEuler(rig.spine, breath * 0.022, Math.sin(this.customIdleTime * 0.7) * 0.03, 0);
-      setPartEuler(rig.leftArm, 0.04 + breath * 0.02, 0, 0.08);
-      setPartEuler(rig.rightArm, 0.04 + breath * 0.02, 0, -0.08);
+      setPartEuler(rig.leftArm, armRelaxX + 0.04 + breath * 0.02, 0, 0.08);
+      setPartEuler(rig.rightArm, armRelaxX + 0.04 + breath * 0.02, 0, -0.08);
     } else {
       const p = Math.min(1, this.emoteElapsed / Math.max(0.1, this.emoteDuration));
       const env = Math.sin(p * Math.PI);
@@ -2034,7 +2335,10 @@ export class MosqueAvatar {
       next.outfit !== prev.outfit ||
       next.headwear !== prev.headwear ||
       genderChanged;
-    const hairChanged = next.hairStyle !== prev.hairStyle || next.headwear !== prev.headwear;
+    const hairChanged =
+      next.hairStyle !== prev.hairStyle ||
+      next.headwear !== prev.headwear ||
+      genderChanged;
     const footwearChanged = next.indoorFootwear !== prev.indoorFootwear;
 
     this.config = { ...next };
@@ -2059,6 +2363,7 @@ export class MosqueAvatar {
       void this.syncActiveCharacterModel();
     } else if (this.customModelRoot) {
       if (next.headwear !== prev.headwear) this.rebuildCustomHeadwear();
+      if (outfitChanged || footwearChanged) this.rebuildCustomOutfitAndFootwear();
       this.applyCustomClothingTint();
     }
 
@@ -2076,6 +2381,9 @@ export class MosqueAvatar {
     if (this.isOutdoors === outdoors) return;
     this.isOutdoors = outdoors;
     this.rebuildFootwear();
+    if (this.customModelRoot) {
+      this.rebuildCustomOutfitAndFootwear();
+    }
   }
 
   public setBodyVisible(visible: boolean) {
@@ -2297,6 +2605,7 @@ export class MosqueAvatar {
   }
 
   private disposeCustomModel() {
+    this.clearCustomOutfitHolders();
     this.clearGroup(this.customHeadwearHolder);
     if (this.customHeadwearHolder.parent) {
       this.customHeadwearHolder.parent.remove(this.customHeadwearHolder);
@@ -2313,6 +2622,11 @@ export class MosqueAvatar {
     });
     this.customModelRoot = null;
     this.customClothMaterials = [];
+    this.customBottomMaterials = [];
+    this.customTopMeshes = [];
+    this.customBottomMeshes = [];
+    this.customFootwearMeshes = [];
+    this.customIsRpmPose = false;
     this.customPartRig = {};
     this.morphMeshes = [];
   }
