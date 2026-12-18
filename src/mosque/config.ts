@@ -90,7 +90,7 @@ export const SPLAT_HALL_BOUNDS = {
  * boy.glb, girl.glb, and mosque.glb directly from the app UI.
  */
 export const MOSQUE_GLB_URL: string | null = null;
-export const BOY_GLB_URL: string | null = null;
+export const BOY_GLB_URL: string | null = '/boy.glb';
 export const GIRL_GLB_URL: string | null = null;
 
 /**
