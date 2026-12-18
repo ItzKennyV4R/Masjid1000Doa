@@ -19,7 +19,6 @@ import {
   Globe,
   HelpCircle,
   Info,
-  Layers,
   Map as MapIcon,
   Maximize2,
   Menu,
@@ -36,7 +35,6 @@ import {
   EMOTES,
   EmoteId,
   HotspotDef,
-  InteriorMode,
   Language,
   SplatTransformConfig,
   TOUR_STOPS,
@@ -72,9 +70,7 @@ interface HUDProps {
   onEditAvatar: () => void;
   shouldShowPcHint: boolean;
   onPcHintShown: () => void;
-  interiorMode: InteriorMode;
   splatReady: boolean;
-  onToggleInteriorMode: () => void;
   splatTransform: SplatTransformConfig;
   onChangeSplatTransform: (next: SplatTransformConfig) => void;
   onResetSplatTransform: () => void;
@@ -272,9 +268,7 @@ export function HUD({
   onEditAvatar,
   shouldShowPcHint,
   onPcHintShown,
-  interiorMode,
   splatReady,
-  onToggleInteriorMode,
   splatTransform,
   onChangeSplatTransform,
   onResetSplatTransform,
@@ -600,25 +594,8 @@ export function HUD({
         <span className="text-[13px] text-white/45">{isFullscreen ? 'On' : 'Off'}</span>
       </button>
 
-      {/* Interior 3D Model Toggle (VIDEO3_1.PLY vs Procedural) */}
-      <button
-        type="button"
-        onClick={() => {
-          onToggleInteriorMode();
-        }}
-        className={menuRowClass}
-      >
-        <span className="flex items-center gap-3">
-          <Layers className="w-[18px] h-[18px] text-[#d4af37] shrink-0" />
-          <span>{t.interiorModeLabel}</span>
-        </span>
-        <span className="text-[13px] font-semibold text-[#d4af37]">
-          {interiorMode === 'splat' && splatReady ? t.interiorSplat : t.interiorProcedural}
-        </span>
-      </button>
-
       {/* Align 3D Splat Interior */}
-      {interiorMode === 'splat' && splatReady && (
+      {splatReady && (
         <button type="button" onClick={() => setSheet('align')} className={menuRowClass}>
           <span className="flex items-center gap-3">
             <SlidersHorizontal className="w-[18px] h-[18px] text-[#d4af37] shrink-0" />

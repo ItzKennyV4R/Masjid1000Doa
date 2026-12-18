@@ -371,12 +371,12 @@ export interface TourStop {
 export const TOUR_STOPS: TourStop[] = [
   {
     id: 'entrance',
-    cameraPos: [0, 2.5, 13.4],
-    lookAt: [0, 2.3, 2.0],
+    cameraPos: [3.8, 2.1, 3.5],
+    lookAt: [-1.5, 1.9, 3.8],
     durationSec: 7,
     caption: {
-      bm: '1. Pintu Kayu & Rak Kasut',
-      en: '1. Wooden Entrance & Shoe Rack',
+      bm: '1. Pintu Utama & Ruang Solat',
+      en: '1. Main Entrance & Prayer Hall',
     },
     description: {
       bm: 'Tanggalkan kasut dengan tertib di rak luar sebelum melangkah masuk ke dewan solat dengan kaki kanan.',
@@ -385,8 +385,8 @@ export const TOUR_STOPS: TourStop[] = [
   },
   {
     id: 'hall',
-    cameraPos: [-6.6, 3.0, 6.2],
-    lookAt: [0, 2.0, -6.0],
+    cameraPos: [-3.8, 2.4, 5.4],
+    lookAt: [1.5, 1.9, -2.5],
     durationSec: 7,
     caption: {
       bm: '2. Dewan Solat & Permaidani Saf',
@@ -399,22 +399,22 @@ export const TOUR_STOPS: TourStop[] = [
   },
   {
     id: 'dome',
-    cameraPos: [0.3, 2.1, 3.8],
-    lookAt: [0, 10.4, -0.3],
+    cameraPos: [0.3, 1.9, 4.8],
+    lookAt: [0.3, 8.8, 2.6],
     durationSec: 7,
     caption: {
-      bm: '3. Kubah Utama & Lampu Candelier',
-      en: '3. Central Dome & Chandelier',
+      bm: '3. Kubah Utama & Kaligrafi Siling',
+      en: '3. Central Dome & Ceiling Calligraphy',
     },
     description: {
-      bm: 'Kubah tinggi dengan tingkap clerestory dan candelier tembaga keemasan menyinari ruang ibadat dengan cahaya lembut.',
-      en: 'A soaring central dome with clerestory windows and a warm brass chandelier bathes the sanctuary in soft light.',
+      bm: 'Kubah tinggi dengan ukiran kaligrafi keemasan dan pencahayaan lembut menyinari ruang ibadat dengan penuh ketenangan.',
+      en: 'A soaring central dome adorned with golden calligraphy bathes the sanctuary in warm, serene light.',
     },
   },
   {
     id: 'mihrab',
-    cameraPos: [0, 2.1, -4.4],
-    lookAt: [0, 2.5, -10.5],
+    cameraPos: [0.4, 2.0, 4.2],
+    lookAt: [0.4, 2.2, 10.4],
     durationSec: 8,
     caption: {
       bm: '4. Mihrab Kiblat — مسجد الخيرية',
@@ -427,8 +427,8 @@ export const TOUR_STOPS: TourStop[] = [
   },
   {
     id: 'courtyard',
-    cameraPos: [6.0, 2.5, -3.0],
-    lookAt: [-1.0, 1.8, 4.8],
+    cameraPos: [4.2, 2.3, 6.2],
+    lookAt: [-1.8, 2.1, -2.2],
     durationSec: 7,
     caption: {
       bm: '5. Sudut Doa & Penghayatan',

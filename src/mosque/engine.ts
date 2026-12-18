@@ -14,7 +14,7 @@
 import * as THREE from 'three';
 import { SparkRenderer, SplatFileType, SplatMesh } from '@sparkjsdev/spark';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { buildProceduralMosque, loadCustomMosqueGLB, MosqueBuildResult } from './architecture';
+import { loadCustomMosqueGLB, MosqueBuildResult } from './architecture';
 import { CustomCharacterStatus, MosqueAvatar } from './avatar';
 import {
   AvatarConfig,
@@ -141,14 +141,14 @@ export class MosqueWorldEngine {
   private stairPatch: { group: THREE.Group; dispose: () => void } | null = null;
   private stairPatchEnabled = true;
   private splatTransform: SplatTransformConfig = { ...DEFAULT_SPLAT_TRANSFORM };
-  private interiorMode: InteriorMode = MOSQUE_PLY_URL ? 'splat' : 'procedural';
+  private interiorMode: InteriorMode = 'splat';
   private defaultFog: THREE.FogExp2 | null = null;
   private activeWalkBounds = {
-    minX: HALL_BOUNDS.minX,
-    maxX: HALL_BOUNDS.maxX,
-    minZ: HALL_BOUNDS.minZ,
-    maxZ: HALL_BOUNDS.maxZ,
-    useObstacles: true,
+    minX: SPLAT_HALL_BOUNDS.minX,
+    maxX: SPLAT_HALL_BOUNDS.maxX,
+    minZ: SPLAT_HALL_BOUNDS.minZ,
+    maxZ: SPLAT_HALL_BOUNDS.maxZ,
+    useObstacles: false,
   };
 
   private contactShadowTex: THREE.CanvasTexture;
@@ -316,10 +316,8 @@ export class MosqueWorldEngine {
     if (this.disposed) return;
 
     this.callbacks.onLoadProgress(62, 'hall');
-    const maxAniso = this.renderer.capabilities.getMaxAnisotropy();
-    this.mosqueBuild = buildProceduralMosque(maxAniso, this.isSoftwareGl);
-    this.scene.add(this.mosqueBuild.hallGroup);
-    this.scene.add(this.mosqueBuild.exteriorGroup);
+    this.scene.background = new THREE.Color(0x12161d);
+    this.scene.fog = null;
 
     // Optional pre-configured GLB assets in /public (skipped cleanly if null)
     if (MOSQUE_GLB_URL) {
@@ -424,8 +422,6 @@ export class MosqueWorldEngine {
       if (this.disposed) return;
       const msg = err instanceof Error ? err.message : String(err);
       console.error('[Masjid1000Doa] Failed to load VIDEO3_1.PLY:', err);
-      this.interiorMode = 'procedural';
-      this.applyInteriorVisibility();
       this.callbacks.onSplatStatus?.({ state: 'error', progress: 0, error: msg });
     }
   }
@@ -867,6 +863,7 @@ export class MosqueWorldEngine {
       this.localAvatar.root.position.set(0, 0, previewZ);
       this.localAvatar.root.rotation.y = this.previewYaw;
       this.localAvatar.setBodyVisible(true);
+      this.localAvatar.setNameTagVisible(true);
       this.localAvatar.update(delta, 0, this.camera.position);
 
       const w = this.container.clientWidth || window.innerWidth;
@@ -951,14 +948,27 @@ export class MosqueWorldEngine {
     const camDamp = 1 - Math.exp(-7.5 * delta);
 
     if (this.tourActive) {
+      this.localAvatar.setBodyVisible(true);
+      this.localAvatar.setNameTagVisible(false);
       const stop = TOUR_STOPS[this.tourStopIndex];
       _desiredCamPos.set(stop.cameraPos[0], stop.cameraPos[1], stop.cameraPos[2]);
       _desiredLookAt.set(stop.lookAt[0], stop.lookAt[1], stop.lookAt[2]);
       const tourDamp = 1 - Math.exp(-2.8 * delta);
       this.camera.position.lerp(_desiredCamPos, tourDamp);
+      if (this.interiorMode === 'splat' && this.splatMesh?.isInitialized) {
+        const [safeX, safeZ] = this.resolveSplatCollisionWorld(
+          this.camera.position.x,
+          this.camera.position.z,
+          0,
+          0.55,
+        );
+        this.camera.position.x = safeX;
+        this.camera.position.z = safeZ;
+      }
       _currentLookAt.lerp(_desiredLookAt, tourDamp);
       this.camera.lookAt(_currentLookAt);
     } else if (this.cameraMode === 'photo360') {
+      this.localAvatar.setNameTagVisible(false);
       _desiredCamPos.set(0, 2.55, 0.4);
       this.camera.position.lerp(_desiredCamPos, camDamp);
 
@@ -972,6 +982,8 @@ export class MosqueWorldEngine {
       _currentLookAt.lerp(_desiredLookAt, 1 - Math.exp(-14 * delta));
       this.camera.lookAt(_currentLookAt);
     } else if (this.cameraMode === 'first') {
+      this.localAvatar.setBodyVisible(false);
+      this.localAvatar.setNameTagVisible(false);
       _desiredCamPos.set(this.playerX, this.playerY + 1.62, this.playerZ);
       this.camera.position.lerp(_desiredCamPos, 1 - Math.exp(-18 * delta));
 
@@ -1005,16 +1017,16 @@ export class MosqueWorldEngine {
 
       let cameraHitWall = false;
       if (this.interiorMode === 'splat' && this.splatMesh?.isInitialized) {
-        // Spring-arm camera collision: pull camera forward if it would clip behind a splat wall
-        const steps = 12;
+        // Spring-arm camera collision: pull camera forward if it would clip into a splat wall/window
+        const steps = 18;
         let safeCamX = this.playerX;
         let safeCamZ = this.playerZ;
         for (let i = 1; i <= steps; i++) {
           const t = i / steps;
           const tx = this.playerX + (cx - this.playerX) * t;
           const tz = this.playerZ + (cz - this.playerZ) * t;
-          const [rx, rz] = this.resolveSplatCollisionWorld(tx, tz, this.playerY, 0.22);
-          if (Math.hypot(rx - tx, rz - tz) > 0.06) {
+          const [rx, rz] = this.resolveSplatCollisionWorld(tx, tz, this.playerY, 0.30);
+          if (Math.hypot(rx - tx, rz - tz) > 0.05) {
             safeCamX = rx;
             safeCamZ = rz;
             cameraHitWall = true;
@@ -1041,6 +1053,15 @@ export class MosqueWorldEngine {
       this.camera.position.lerp(_desiredCamPos, posDamp);
       _currentLookAt.lerp(_desiredLookAt, 1 - Math.exp(-12 * delta));
       this.camera.lookAt(_currentLookAt);
+
+      // Hide floating nametag whenever looking upward or camera pulls close to avatar
+      const camToHeadDist = Math.hypot(
+        this.camera.position.x - this.playerX,
+        this.camera.position.y - (this.playerY + 1.92),
+        this.camera.position.z - this.playerZ,
+      );
+      const lookingUp = clampedPitch < -0.04 || this.camera.position.y < this.playerY + 1.55;
+      this.localAvatar.setNameTagVisible(!lookingUp && camToHeadDist > 2.15);
     }
   }
 

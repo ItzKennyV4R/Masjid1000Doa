@@ -100,7 +100,7 @@ function makeNameTagSprite(name: string): THREE.Sprite {
     depthWrite: false,
   });
   const sprite = new THREE.Sprite(mat);
-  sprite.scale.set(1.22, 0.255, 1);
+  sprite.scale.set(0.84, 0.175, 1);
   return sprite;
 }
 
@@ -393,6 +393,8 @@ export class MosqueAvatar {
 
   // Floating Name & Emote Sprites
   private nameSprite: THREE.Sprite;
+  private bodyVisible = true;
+  private nameTagVisible = true;
   private emoteSprite: THREE.Sprite | null = null;
   private emoteElapsed = 0;
   private emoteDuration = 2.4;
@@ -2619,6 +2621,7 @@ export class MosqueAvatar {
       this.nameSprite.material.dispose();
       this.nameSprite = makeNameTagSprite(next.name);
       this.nameSprite.position.set(0, 1.94 * next.height * (next.gender === 'female' ? 0.955 : 1), 0);
+      this.nameSprite.visible = this.bodyVisible && this.nameTagVisible;
       this.root.add(this.nameSprite);
     }
   }
@@ -2633,8 +2636,14 @@ export class MosqueAvatar {
   }
 
   public setBodyVisible(visible: boolean) {
+    this.bodyVisible = visible;
     this.characterScaleGroup.visible = visible;
-    this.nameSprite.visible = visible;
+    this.nameSprite.visible = visible && this.nameTagVisible;
+  }
+
+  public setNameTagVisible(visible: boolean) {
+    this.nameTagVisible = visible;
+    this.nameSprite.visible = this.bodyVisible && visible;
   }
 
   private crossfadeTo(target: AnimationStateName, fadeSec = 0.24) {

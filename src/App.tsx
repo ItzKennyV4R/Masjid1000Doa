@@ -13,7 +13,6 @@ import {
   DEFAULT_SPLAT_TRANSFORM,
   EmoteId,
   HotspotDef,
-  InteriorMode,
   Language,
   SplatTransformConfig,
   TOUR_STOPS,
@@ -57,7 +56,6 @@ export default function App() {
   const [loadStage, setLoadStage] = useState<'textures' | 'hall' | 'ready'>('textures');
   const [contextLost, setContextLost] = useState(false);
   const [splatStatus, setSplatStatus] = useState<SplatLoadStatus>({ state: 'idle', progress: 0 });
-  const [interiorMode, setInteriorMode] = useState<InteriorMode>('splat');
   const [splatTransform, setSplatTransform] = useState<SplatTransformConfig>(() => ({
     ...DEFAULT_SPLAT_TRANSFORM,
   }));
@@ -105,9 +103,6 @@ export default function App() {
       },
       onSplatStatus: (status) => {
         setSplatStatus(status);
-        if (status.state === 'error') {
-          setInteriorMode('procedural');
-        }
       },
     });
     engineRef.current = engine;
@@ -121,10 +116,6 @@ export default function App() {
   useEffect(() => {
     engineRef.current?.setCameraMode(cameraMode);
   }, [cameraMode]);
-
-  useEffect(() => {
-    engineRef.current?.setInteriorMode(interiorMode);
-  }, [interiorMode]);
 
   useEffect(() => {
     engineRef.current?.updateSplatTransform(splatTransform);
@@ -275,11 +266,7 @@ export default function App() {
           }}
           shouldShowPcHint={!pcHintShown}
           onPcHintShown={() => setPcHintShown(true)}
-          interiorMode={interiorMode}
           splatReady={splatStatus.state === 'ready'}
-          onToggleInteriorMode={() =>
-            setInteriorMode((m) => (m === 'splat' ? 'procedural' : 'splat'))
-          }
           splatTransform={splatTransform}
           onChangeSplatTransform={setSplatTransform}
           onResetSplatTransform={() => setSplatTransform({ ...DEFAULT_SPLAT_TRANSFORM })}
