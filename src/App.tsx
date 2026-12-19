@@ -249,12 +249,15 @@ export default function App() {
           tourPlaying={tourPlaying}
           tourIndex={tourIndex}
           onStartTour={() => {
-            setCameraMode('third');
             setTourIndex(0);
             setTourPlaying(true);
             setTourActive(true);
           }}
-          onCloseTour={() => setTourActive(false)}
+          onCloseTour={() => {
+            setTourActive(false);
+            setCameraMode('first');
+            engineRef.current?.setCameraMode('first');
+          }}
           onToggleTourPlay={() => setTourPlaying((p) => !p)}
           onSelectTourStop={(idx) => setTourIndex(idx)}
           activeHotspot={activeHotspot}
