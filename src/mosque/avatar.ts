@@ -22,6 +22,14 @@ import {
   matchExternalClip,
 } from './avatarAnimations';
 import {
+  buildRetargetedCustomWalkClip,
+  buildRetargetedProceduralWalkClip,
+  captureSkeletonRestPose,
+  loadMixamoWalkAsset,
+  MixamoWalkAsset,
+  TargetRestMap,
+} from './fbxWalkRetarget';
+import {
   buildAnatomicalArmGeometry,
   buildAnatomicalLegGeometry,
   buildAnatomicalLowerGarmentGeometry,
@@ -30,7 +38,7 @@ import {
   buildConformingBeardGeometry,
   buildSculptedPalmGeometry,
 } from './avatarAnatomy';
-import { AvatarConfig, EMOTES, EmoteId } from './config';
+import { AvatarConfig, EMOTES, EmoteId, Gender } from './config';
 import {
   attachClothSwayShader,
   ClothSwayUniforms,
@@ -372,6 +380,11 @@ export class MosqueAvatar {
   private customTriangleCount = 0;
   private customHasSkeleton = false;
   private customHasEmbeddedAnims = false;
+  private customHasFbxWalk = false;
+  private wasUsingCustomFbxWalk = false;
+  private proceduralRestBones: TargetRestMap = new Map();
+  private customRestBones: TargetRestMap = new Map();
+  private fbxWalkAssets: Partial<Record<Gender, MixamoWalkAsset>> = {};
   private customPartRig: CustomPartRig = {};
   private customRestY = 0;
   private customWalkPhase = 0;
@@ -546,10 +559,12 @@ export class MosqueAvatar {
 
     // Build realistic 7.5-head rigged humanoid skeleton & anatomy
     this.buildProceduralHumanoid();
+    this.proceduralRestBones = captureSkeletonRestPose(this.proceduralRoot, 'exact');
 
     // Initialize AnimationMixer on the procedural skeleton
     this.mixer = new THREE.AnimationMixer(this.proceduralRoot);
     this.setupProceduralActions();
+    void this.loadExternalWalkAnimations();
 
     // Apply initial fabric, body proportions, hair, outfit, headwear, and footwear
     this.applyMaterialsAndProportions();
@@ -910,6 +925,70 @@ export class MosqueAvatar {
     });
     this.actions.idle?.play();
     this.currentAnim = 'idle';
+    this.applyFbxWalkClipForActiveModel();
+  }
+
+  private async loadExternalWalkAnimations() {
+    const [maleAsset, femaleAsset] = await Promise.all([
+      loadMixamoWalkAsset('male'),
+      loadMixamoWalkAsset('female'),
+    ]);
+    if (maleAsset) this.fbxWalkAssets.male = maleAsset;
+    if (femaleAsset) this.fbxWalkAssets.female = femaleAsset;
+    this.applyFbxWalkClipForActiveModel();
+  }
+
+  private applyFbxWalkClipForActiveModel() {
+    const asset = this.fbxWalkAssets[this.config.gender];
+    if (!asset) return;
+
+    const wasMoving = this.currentAnim === 'walk' || this.currentAnim === 'run';
+
+    if (this.customModelRoot) {
+      if (this.customHasEmbeddedAnims || this.customRestBones.size === 0) return;
+      const walkClip = buildRetargetedCustomWalkClip(asset, this.customRestBones, 'walk');
+      if (!walkClip) return;
+      const runClip = walkClip.clone();
+      runClip.name = 'run';
+
+      this.actions.walk?.stop();
+      this.actions.run?.stop();
+
+      const walkAction = this.mixer.clipAction(walkClip);
+      walkAction.loop = THREE.LoopRepeat;
+      const runAction = this.mixer.clipAction(runClip);
+      runAction.loop = THREE.LoopRepeat;
+
+      this.actions.walk = walkAction;
+      this.actions.run = runAction;
+      this.customHasFbxWalk = true;
+
+      if (wasMoving && !this.activeEmote) {
+        this.actions[this.currentAnim]?.reset().play();
+      }
+      return;
+    }
+
+    if (this.proceduralRestBones.size === 0) return;
+    const walkClip = buildRetargetedProceduralWalkClip(asset, this.proceduralRestBones, 'walk');
+    if (!walkClip) return;
+    const runClip = walkClip.clone();
+    runClip.name = 'run';
+
+    this.actions.walk?.stop();
+    this.actions.run?.stop();
+
+    const walkAction = this.mixer.clipAction(walkClip);
+    walkAction.loop = THREE.LoopRepeat;
+    const runAction = this.mixer.clipAction(runClip);
+    runAction.loop = THREE.LoopRepeat;
+
+    this.actions.walk = walkAction;
+    this.actions.run = runAction;
+
+    if (wasMoving && !this.activeEmote) {
+      this.actions[this.currentAnim]?.reset().play();
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -1708,7 +1787,9 @@ export class MosqueAvatar {
     this.customAtlasKeepNoFeetIdx = null;
     this.customIsRpmPose = false;
     this.customArmRelaxX = 0;
+    this.customHasFbxWalk = false;
     this.customPartRig = {};
+    this.customRestBones = captureSkeletonRestPose(model, 'canonical');
     this.customTriangleCount = 0;
     this.customHasSkeleton = false;
     this.headBone = null;
@@ -1896,6 +1977,7 @@ export class MosqueAvatar {
       this.actions.idle?.play();
     }
     this.currentAnim = 'idle';
+    this.applyFbxWalkClipForActiveModel();
   }
 
   private attachCustomHeadwearAnchor(model: THREE.Group, targetHeight: number) {
@@ -2613,6 +2695,9 @@ export class MosqueAvatar {
       if (next.headwear !== prev.headwear) this.rebuildCustomHeadwear();
       if (outfitChanged || footwearChanged) this.rebuildCustomOutfitAndFootwear();
       this.applyCustomClothingTint();
+      if (genderChanged) this.applyFbxWalkClipForActiveModel();
+    } else if (genderChanged) {
+      this.applyFbxWalkClipForActiveModel();
     }
 
     if (nameChanged) {
@@ -2732,11 +2817,11 @@ export class MosqueAvatar {
       if (moveSpeed > 4.6) {
         this.crossfadeTo('run', 0.2);
         const runAction = this.actions.run;
-        if (runAction) runAction.timeScale = THREE.MathUtils.clamp(moveSpeed / 5.4, 0.8, 1.45);
+        if (runAction) runAction.timeScale = THREE.MathUtils.clamp(moveSpeed / 3.4, 1.15, 1.85);
       } else if (moveSpeed > 0.12) {
         this.crossfadeTo('walk', 0.22);
         const walkAction = this.actions.walk;
-        if (walkAction) walkAction.timeScale = THREE.MathUtils.clamp(moveSpeed / 2.2, 0.5, 1.8);
+        if (walkAction) walkAction.timeScale = THREE.MathUtils.clamp(moveSpeed / 2.4, 0.55, 1.55);
       } else {
         this.crossfadeTo('idle', 0.28);
       }
@@ -2754,9 +2839,35 @@ export class MosqueAvatar {
     }
 
     // Advance AnimationMixer + Procedural fallback for unrigged/unanimated GLBs
+    const useCustomFbxWalk =
+      Boolean(this.customModelRoot) &&
+      this.customHasFbxWalk &&
+      !this.customHasEmbeddedAnims &&
+      !this.activeEmote &&
+      moveSpeed > 0.12;
+
+    if (this.customModelRoot && this.customHasFbxWalk && !this.customHasEmbeddedAnims && !useCustomFbxWalk) {
+      if (this.wasUsingCustomFbxWalk) {
+        this.actions.walk?.stop();
+        this.actions.run?.stop();
+        // Reset all 65 skeleton bones (shoulders, spine segments, hands/fingers) cleanly to rest pose
+        for (const info of this.customRestBones.values()) {
+          info.bone.quaternion.copy(info.restLocalQ);
+          info.bone.position.copy(info.restLocalPos);
+        }
+      }
+    }
+    this.wasUsingCustomFbxWalk = useCustomFbxWalk;
+
     this.mixer.update(dt);
     if (this.customModelRoot) {
-      this.applyCustomProceduralPose(dt, moveSpeed);
+      if (useCustomFbxWalk) {
+        this.customModelRoot.position.y = this.customRestY;
+        this.customModelRoot.rotation.x = 0;
+        this.customModelRoot.rotation.y = 0;
+      } else {
+        this.applyCustomProceduralPose(dt, moveSpeed);
+      }
     }
 
     // Simple Foot IK / Grounding for procedural humanoid (relative to current floor elevation)
@@ -2886,7 +2997,10 @@ export class MosqueAvatar {
     this.customAtlasKeepNoFeetIdx = null;
     this.customIsRpmPose = false;
     this.customArmRelaxX = 0;
+    this.customHasFbxWalk = false;
+    this.wasUsingCustomFbxWalk = false;
     this.customPartRig = {};
+    this.customRestBones = new Map();
     this.morphMeshes = [];
   }
 
