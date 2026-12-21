@@ -48,8 +48,6 @@ export function WelcomeScreen({
   const t = TRANSLATIONS[lang];
 
   const isReady = loadPct >= 100;
-  const isReadyRef = useRef(isReady);
-  isReadyRef.current = isReady;
 
   // Warm peaceful background music active ONLY on the Character Customizer screen (ON by default)
   const audioRef = useRef<IslamicAmbientPlayer | null>(null);
@@ -63,17 +61,32 @@ export function WelcomeScreen({
 
     let cancelled = false;
     const tryStart = async () => {
-      if (cancelled || !musicOnRef.current || !isReadyRef.current) return;
-      await player.start();
+      if (cancelled || !musicOnRef.current) return;
+      const started = await player.start();
+      if (started) {
+        window.removeEventListener('pointerdown', onGesture);
+        window.removeEventListener('touchstart', onGesture);
+        window.removeEventListener('click', onGesture);
+        window.removeEventListener('keydown', onGesture);
+      }
     };
 
     const onGesture = () => {
       void tryStart();
     };
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        void tryStart();
+      }
+    };
+
+    // Attempt immediate autoplay right as the page opens (no click needed when browser permits)
+    void tryStart();
     window.addEventListener('pointerdown', onGesture, { passive: true });
     window.addEventListener('touchstart', onGesture, { passive: true });
     window.addEventListener('click', onGesture, { passive: true });
     window.addEventListener('keydown', onGesture);
+    document.addEventListener('visibilitychange', onVisible);
 
     return () => {
       cancelled = true;
@@ -81,12 +94,13 @@ export function WelcomeScreen({
       window.removeEventListener('touchstart', onGesture);
       window.removeEventListener('click', onGesture);
       window.removeEventListener('keydown', onGesture);
+      document.removeEventListener('visibilitychange', onVisible);
       player.dispose();
       audioRef.current = null;
     };
   }, []);
 
-  // Automatically start background music the moment initial loading finishes
+  // Retry autoplay once 3D initialization finishes if not yet running
   useEffect(() => {
     if (isReady && musicOn && audioRef.current) {
       void audioRef.current.start();
