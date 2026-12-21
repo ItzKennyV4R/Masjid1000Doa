@@ -205,8 +205,8 @@ export default function App() {
         </div>
       )}
 
-      {/* 3D Splat Interior Loading / Error Pill */}
-      {splatStatus.state === 'loading' && (
+      {/* 3D Scene & Virtual Tour Initialization Status Pill */}
+      {(loadPct < 100 || splatStatus.state === 'loading') && (
         <div
           className="fixed left-1/2 -translate-x-1/2 z-40 pointer-events-none"
           style={{ top: 'max(12px, env(safe-area-inset-top))' }}
@@ -214,8 +214,10 @@ export default function App() {
           <div className="ui-glass rounded-full px-4 py-2 text-[13px] text-white/95 flex items-center gap-2.5 whitespace-nowrap">
             <span className="w-2 h-2 rounded-full bg-[#d4af37] animate-pulse" />
             <span>
-              {TRANSLATIONS[lang].loadingSplat}{' '}
-              {splatStatus.progress > 0 ? `${splatStatus.progress}%` : ''}
+              {TRANSLATIONS[lang].loadingSplat}
+              {splatStatus.state === 'loading' && splatStatus.progress > 0
+                ? ` (${splatStatus.progress}%)`
+                : ''}
             </span>
           </div>
         </div>

@@ -47,6 +47,10 @@ export function WelcomeScreen({
 }: WelcomeScreenProps) {
   const t = TRANSLATIONS[lang];
 
+  const isReady = loadPct >= 100;
+  const isReadyRef = useRef(isReady);
+  isReadyRef.current = isReady;
+
   // Warm peaceful background music active ONLY on the Character Customizer screen (ON by default)
   const audioRef = useRef<IslamicAmbientPlayer | null>(null);
   const [musicOn, setMusicOn] = useState(true);
@@ -59,26 +63,35 @@ export function WelcomeScreen({
 
     let cancelled = false;
     const tryStart = async () => {
-      if (cancelled || !musicOnRef.current) return;
+      if (cancelled || !musicOnRef.current || !isReadyRef.current) return;
       await player.start();
     };
 
-    // Start immediately on entry; if browser blocks autoplay until first gesture, start on first tap/click/key
-    void tryStart();
-    const onFirstGesture = () => {
+    const onGesture = () => {
       void tryStart();
     };
-    window.addEventListener('pointerdown', onFirstGesture, { passive: true });
-    window.addEventListener('keydown', onFirstGesture);
+    window.addEventListener('pointerdown', onGesture, { passive: true });
+    window.addEventListener('touchstart', onGesture, { passive: true });
+    window.addEventListener('click', onGesture, { passive: true });
+    window.addEventListener('keydown', onGesture);
 
     return () => {
       cancelled = true;
-      window.removeEventListener('pointerdown', onFirstGesture);
-      window.removeEventListener('keydown', onFirstGesture);
+      window.removeEventListener('pointerdown', onGesture);
+      window.removeEventListener('touchstart', onGesture);
+      window.removeEventListener('click', onGesture);
+      window.removeEventListener('keydown', onGesture);
       player.dispose();
       audioRef.current = null;
     };
   }, []);
+
+  // Automatically start background music the moment initial loading finishes
+  useEffect(() => {
+    if (isReady && musicOn && audioRef.current) {
+      void audioRef.current.start();
+    }
+  }, [isReady, musicOn]);
 
   const handleToggleMusic = () => {
     const player = audioRef.current;
@@ -91,7 +104,6 @@ export function WelcomeScreen({
     }
   };
 
-  const isReady = loadPct >= 100;
   const loadText =
     loadStage === 'textures'
       ? t.loadingTextures
