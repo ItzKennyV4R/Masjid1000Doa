@@ -12,6 +12,7 @@ const AUDIO_URL = '/audio/islamic-ambient.wav';
 export class IslamicAmbientPlayer {
   private audio: HTMLAudioElement | null = null;
   private isMuted = false;
+  private isPlaying = false;
   private fadeTimer: number | null = null;
   private readonly targetVolume = 0.42;
 
@@ -21,7 +22,8 @@ export class IslamicAmbientPlayer {
     el.loop = true;
     el.autoplay = true;
     el.preload = 'auto';
-    el.volume = 0;
+    el.setAttribute('playsinline', 'true');
+    el.volume = 0.08;
     this.audio = el;
     return el;
   }
@@ -33,7 +35,7 @@ export class IslamicAmbientPlayer {
     }
   }
 
-  private fadeTo(target: number, durationMs = 700, onDone?: () => void) {
+  private fadeTo(target: number, durationMs = 600, onDone?: () => void) {
     const el = this.audio;
     if (!el) return;
     this.clearFade();
@@ -54,20 +56,23 @@ export class IslamicAmbientPlayer {
   public async start(): Promise<boolean> {
     if (this.isMuted) return false;
     const el = this.ensureAudio();
-    if (!el.paused && el.volume > 0.01) {
+    if (this.isPlaying && !el.paused) {
       return true;
     }
     try {
+      el.muted = false;
       await el.play();
-      this.fadeTo(this.targetVolume, 800);
+      this.isPlaying = true;
+      this.fadeTo(this.targetVolume, 600);
       return true;
     } catch {
-      // Browser autoplay policy blocked unmuted playback before first interaction
+      this.isPlaying = false;
       return false;
     }
   }
 
   public stop() {
+    this.isPlaying = false;
     if (!this.audio) return;
     const el = this.audio;
     this.fadeTo(0, 450, () => {
@@ -89,6 +94,7 @@ export class IslamicAmbientPlayer {
   }
 
   public dispose() {
+    this.isPlaying = false;
     this.clearFade();
     if (this.audio) {
       try {
