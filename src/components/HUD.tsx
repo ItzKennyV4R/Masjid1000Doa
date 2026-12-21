@@ -16,17 +16,24 @@ import {
   Compass,
   Download,
   Eye,
+  Gamepad2,
   Globe,
+  Hand,
   HelpCircle,
   Info,
+  Keyboard,
+  Laptop,
   Map as MapIcon,
   Maximize2,
   Menu,
   Minimize2,
+  Mouse,
   Pause,
   Play,
   RotateCcw,
   SlidersHorizontal,
+  Smartphone,
+  Sparkles,
   User,
   X,
 } from 'lucide-react';
@@ -290,18 +297,18 @@ export function HUD({
   );
   const isTouch = inputMode === 'touch';
 
-  // One-time PC keyboard hint pill (shown once after entering on PC, fades out after 4s)
-  const [pcHintPhase, setPcHintPhase] = useState<'hidden' | 'visible' | 'fading'>(() =>
-    shouldShowPcHint && !detectTouchInput() ? 'visible' : 'hidden',
-  );
+  // Entry control instructions modal (shown once right after clicking "Masuk Masjid" on PC & Mobile/Tablet)
+  const [showControlsGuide, setShowControlsGuide] = useState<boolean>(() => shouldShowPcHint);
 
   const titleTimerRef = useRef<number | null>(null);
   const emoteTimerRef = useRef<number | null>(null);
   const lastTouchAtRef = useRef<number>(0);
   const lastMouseWakeRef = useRef<number>(0);
-  const onPcHintShownRef = useRef(onPcHintShown);
-  onPcHintShownRef.current = onPcHintShown;
-  const shouldTriggerPcHintRef = useRef<boolean>(shouldShowPcHint && !detectTouchInput());
+
+  const dismissControlsGuide = useCallback(() => {
+    setShowControlsGuide(false);
+    onPcHintShown();
+  }, [onPcHintShown]);
 
   const primaryEmotes = EMOTES.filter((e) => e.primary);
   const currentStop = TOUR_STOPS[tourIndex] ?? TOUR_STOPS[0];
@@ -333,34 +340,6 @@ export function HUD({
     };
   }, [wakeTitlePill, wakeEmoteBar]);
 
-  // One-time PC keyboard hint lifecycle (4s visible, 220ms fade-out, never shown alongside joystick)
-  useEffect(() => {
-    if (isTouch) {
-      if (shouldTriggerPcHintRef.current) {
-        shouldTriggerPcHintRef.current = false;
-        setPcHintPhase('hidden');
-        onPcHintShownRef.current();
-      }
-      return;
-    }
-
-    if (!shouldTriggerPcHintRef.current) return;
-
-    const fadeTimer = window.setTimeout(() => {
-      setPcHintPhase('fading');
-    }, 4000);
-    const hideTimer = window.setTimeout(() => {
-      shouldTriggerPcHintRef.current = false;
-      setPcHintPhase('hidden');
-      onPcHintShownRef.current();
-    }, 4250);
-
-    return () => {
-      window.clearTimeout(fadeTimer);
-      window.clearTimeout(hideTimer);
-    };
-  }, [isTouch]);
-
   useEffect(() => {
     const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
     document.addEventListener('fullscreenchange', onFsChange);
@@ -385,6 +364,10 @@ export function HUD({
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
 
       if (e.key === 'Escape') {
+        if (showControlsGuide) {
+          dismissControlsGuide();
+          return;
+        }
         setSheet(null);
         if (activeHotspot) onCloseHotspot();
         else if (tourActive) onCloseTour();
@@ -439,7 +422,7 @@ export function HUD({
       window.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointermove', onPointerMove);
     };
-  }, [activeHotspot, onCloseHotspot, onCloseTour, tourActive, wakeEmoteBar, wakeTitlePill]);
+  }, [activeHotspot, onCloseHotspot, onCloseTour, tourActive, wakeEmoteBar, wakeTitlePill, showControlsGuide, dismissControlsGuide]);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -468,7 +451,79 @@ export function HUD({
     }, 1800);
   };
 
-  const anyOverlayOpen = sheet !== null || activeHotspot !== null || tourActive;
+  const anyOverlayOpen =
+    showControlsGuide || sheet !== null || activeHotspot !== null || tourActive;
+
+  // Device-aware control instructions (Laptop/PC vs Mobile/Tablet)
+  const controlItems = isTouch
+    ? [
+        {
+          icon: Gamepad2,
+          title: lang === 'bm' ? 'Joystick Kiri Bawah' : 'Bottom-Left Joystick',
+          desc:
+            lang === 'bm'
+              ? 'Tolak untuk berjalan, tolak penuh untuk berlari.'
+              : 'Push to walk, push all the way to run.',
+        },
+        {
+          icon: Hand,
+          title: lang === 'bm' ? 'Sentuh & Seret Skrin' : 'Touch & Drag Screen',
+          desc:
+            lang === 'bm'
+              ? 'Seret untuk pusing kamera ke sekeliling, atas & bawah. Cubit 2 jari untuk zum (3P).'
+              : 'Drag to look around, up & down. Pinch with 2 fingers to zoom (3P).',
+        },
+        {
+          icon: Menu,
+          title: lang === 'bm' ? 'Menu ☰ (Kanan Atas)' : 'Menu ☰ (Top Right)',
+          desc:
+            lang === 'bm'
+              ? 'Tukar pandangan 1P / 3P, mulakan Jelajah, Peta & Foto 360°.'
+              : 'Switch 1P / 3P view, start Guided Tour, Minimap & 360° Photo.',
+        },
+        {
+          icon: Sparkles,
+          title: lang === 'bm' ? 'Bintang Emas & Emote' : 'Gold Stars & Emotes',
+          desc:
+            lang === 'bm'
+              ? 'Ketik bintang emas untuk kad doa; ketik butang bawah untuk aksi.'
+              : 'Tap gold stars for doa cards; tap bottom buttons for emotes.',
+        },
+      ]
+    : [
+        {
+          icon: Keyboard,
+          title: lang === 'bm' ? 'WASD / Kekunci Anak Panah' : 'WASD / Arrow Keys',
+          desc:
+            lang === 'bm'
+              ? 'Bergerak di sekitar masjid. Tahan Shift untuk berlari.'
+              : 'Walk around the mosque. Hold Shift to run.',
+        },
+        {
+          icon: Mouse,
+          title: lang === 'bm' ? 'Klik & Seret Tetikus' : 'Click & Drag Mouse',
+          desc:
+            lang === 'bm'
+              ? 'Pusing kamera ke kiri, kanan, atas & bawah dengan lancar.'
+              : 'Rotate camera smoothly left, right, up & down.',
+        },
+        {
+          icon: Menu,
+          title: lang === 'bm' ? 'Menu ☰ (Kanan Atas)' : 'Menu ☰ (Top Right)',
+          desc:
+            lang === 'bm'
+              ? 'Tukar pandangan 1P / 3P, mulakan Jelajah, Peta & Foto 360°.'
+              : 'Switch 1P / 3P view, start Guided Tour, Minimap & 360° Photo.',
+        },
+        {
+          icon: Sparkles,
+          title: lang === 'bm' ? 'Bintang Emas & Emote' : 'Gold Stars & Emotes',
+          desc:
+            lang === 'bm'
+              ? 'Klik bintang emas untuk kad doa; klik ikon bawah untuk aksi.'
+              : 'Click gold stars for doa cards; click bottom icons for emotes.',
+        },
+      ];
 
   // Shared menu items rendered inside Bottom Sheet on touch devices or Dropdown Panel on PC
   const menuRowClass = isTouch
@@ -695,20 +750,65 @@ export function HUD({
         </div>
       )}
 
-      {/* One-time PC Keyboard Hint Pill (PC/laptop only, fades out after 4s, never shown with joystick) */}
-      {!isTouch && pcHintPhase !== 'hidden' && !anyOverlayOpen && cameraMode !== 'photo360' && (
-        <div
-          className={`fixed left-1/2 -translate-x-1/2 z-20 pointer-events-none transition-opacity duration-200 ${
-            pcHintPhase === 'visible' ? 'opacity-100' : 'opacity-0'
-          }`}
-          style={{
-            bottom: 'calc(max(14px, env(safe-area-inset-bottom)) + 60px)',
-          }}
+      {/* ENTRY CONTROL INSTRUCTIONS — Shown once right after entering the mosque (PC/Laptop or Mobile/Tablet) */}
+      {showControlsGuide && (
+        <AdaptiveCard
+          isTouch={isTouch}
+          title={lang === 'bm' ? 'Panduan Kawalan' : 'Control Guide'}
+          onClose={dismissControlsGuide}
+          closeLabel={t.close}
         >
-          <div className="ui-glass rounded-full px-4 py-2 text-[13px] text-white/90 whitespace-nowrap">
-            {t.pcHint}
+          <div className="space-y-3 pb-1">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#d4af37]/15 border border-[#d4af37]/30 text-[12px] font-medium text-[#e7ca63]">
+              {isTouch ? (
+                <Smartphone className="w-3.5 h-3.5" />
+              ) : (
+                <Laptop className="w-3.5 h-3.5" />
+              )}
+              <span>
+                {isTouch
+                  ? lang === 'bm'
+                    ? 'Mod Telefon / Tablet'
+                    : 'Mobile / Tablet Mode'
+                  : lang === 'bm'
+                    ? 'Mod Laptop / PC'
+                    : 'Laptop / PC Mode'}
+              </span>
+            </div>
+
+            <div className="space-y-2">
+              {controlItems.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <div
+                    key={item.title}
+                    className="flex items-start gap-3 p-2.5 rounded-xl bg-white/5 border border-white/8"
+                  >
+                    <div className="w-8 h-8 rounded-lg bg-[#d4af37]/15 flex items-center justify-center shrink-0 mt-0.5">
+                      <Icon className="w-4 h-4 text-[#d4af37]" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[14px] font-semibold text-white leading-snug">
+                        {item.title}
+                      </div>
+                      <div className="text-[12.5px] text-white/70 leading-relaxed mt-0.5">
+                        {item.desc}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={dismissControlsGuide}
+              className="btn-gold-flat w-full h-11 rounded-xl text-[14.5px] font-semibold cursor-pointer mt-1"
+            >
+              {lang === 'bm' ? 'Faham, Mula Meneroka' : 'Got it, Start Exploring'}
+            </button>
           </div>
-        </div>
+        </AdaptiveCard>
       )}
 
       {/* Optional 360° Snapshot Button (only when 360° view is enabled from Menu) */}
