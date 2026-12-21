@@ -4,8 +4,9 @@
  * safe-area aware 100dvh layout, >= 44px tap targets) preserving all Boy/Girl,
  * outfit, headwear, colour, Randomise, and GLB upload features.
  */
-import React from 'react';
-import { Pause, Play, Shuffle } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Pause, Play, Shuffle, Volume2, VolumeX } from 'lucide-react';
+import { IslamicAmbientPlayer } from '../mosque/islamicAudio';
 import {
   AvatarConfig,
   createRandomAvatar,
@@ -45,6 +46,50 @@ export function WelcomeScreen({
   onEnter,
 }: WelcomeScreenProps) {
   const t = TRANSLATIONS[lang];
+
+  // Warm peaceful background music active ONLY on the Character Customizer screen (ON by default)
+  const audioRef = useRef<IslamicAmbientPlayer | null>(null);
+  const [musicOn, setMusicOn] = useState(true);
+  const musicOnRef = useRef(true);
+  musicOnRef.current = musicOn;
+
+  useEffect(() => {
+    const player = new IslamicAmbientPlayer();
+    audioRef.current = player;
+
+    let cancelled = false;
+    const tryStart = async () => {
+      if (cancelled || !musicOnRef.current) return;
+      await player.start();
+    };
+
+    // Start immediately on entry; if browser blocks autoplay until first gesture, start on first tap/click/key
+    void tryStart();
+    const onFirstGesture = () => {
+      void tryStart();
+    };
+    window.addEventListener('pointerdown', onFirstGesture, { passive: true });
+    window.addEventListener('keydown', onFirstGesture);
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener('pointerdown', onFirstGesture);
+      window.removeEventListener('keydown', onFirstGesture);
+      player.dispose();
+      audioRef.current = null;
+    };
+  }, []);
+
+  const handleToggleMusic = () => {
+    const player = audioRef.current;
+    if (!player) return;
+    const nextOn = !musicOn;
+    setMusicOn(nextOn);
+    player.setMuted(!nextOn);
+    if (nextOn) {
+      void player.start();
+    }
+  };
 
   const isReady = loadPct >= 100;
   const loadText =
@@ -122,18 +167,50 @@ export function WelcomeScreen({
           <span className={lang === 'en' ? 'text-[#d4af37]' : 'text-white/50'}>EN</span>
         </button>
 
-        <button
-          type="button"
-          onClick={onToggleAutoRotate}
-          aria-label={autoRotate ? t.rotateOn : t.rotateOff}
-          className="ui-glass pointer-events-auto w-11 h-11 rounded-full text-white flex items-center justify-center shrink-0 cursor-pointer"
-        >
-          {autoRotate ? (
-            <Pause className="w-4 h-4 text-[#d4af37]" />
-          ) : (
-            <Play className="w-4 h-4 text-[#d4af37]" />
-          )}
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={handleToggleMusic}
+            aria-label={
+              !musicOn
+                ? lang === 'bm'
+                  ? 'Hidupkan muzik latar'
+                  : 'Turn background music on'
+                : lang === 'bm'
+                  ? 'Matikan muzik latar'
+                  : 'Turn background music off'
+            }
+            title={
+              !musicOn
+                ? lang === 'bm'
+                  ? 'Muzik Latar: Tutup'
+                  : 'Music: Off'
+                : lang === 'bm'
+                  ? 'Muzik Latar: Hidup'
+                  : 'Music: On'
+            }
+            className="ui-glass pointer-events-auto w-11 h-11 rounded-full text-white flex items-center justify-center shrink-0 cursor-pointer"
+          >
+            {musicOn ? (
+              <Volume2 className="w-4 h-4 text-[#d4af37]" />
+            ) : (
+              <VolumeX className="w-4 h-4 text-white/55" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={onToggleAutoRotate}
+            aria-label={autoRotate ? t.rotateOn : t.rotateOff}
+            className="ui-glass pointer-events-auto w-11 h-11 rounded-full text-white flex items-center justify-center shrink-0 cursor-pointer"
+          >
+            {autoRotate ? (
+              <Pause className="w-4 h-4 text-[#d4af37]" />
+            ) : (
+              <Play className="w-4 h-4 text-[#d4af37]" />
+            )}
+          </button>
+        </div>
       </div>
 
       {/* Live 3D Preview Window + Bottom Sheet (Portrait Phone) / Side Sheet (Tablet, Landscape Phone & Desktop) */}
@@ -152,13 +229,26 @@ export function WelcomeScreen({
             <div className="w-10 h-1 rounded-full bg-white/25" />
           </div>
 
-          {/* Header */}
-          <div className="px-5 pt-2 md:pt-4 lg:pt-5 landscape:pt-3 pb-2.5 md:pb-3 border-b border-white/10">
-            <p dir="rtl" className="font-arabic text-xl md:text-2xl leading-snug text-[#d4af37]">
-              مسجد الخيرية
+          {/* Header — Mosque Architectural Plaque Typography */}
+          <div className="px-5 pt-3.5 md:pt-5 landscape:pt-3.5 pb-3.5 md:pb-4 border-b border-white/10 text-center">
+            <p className="text-[10px] md:text-[10.5px] font-semibold uppercase tracking-[0.24em] text-[#d4af37]">
+              {lang === 'bm'
+                ? 'JELAJAH MAYA 3D WARISAN ISLAM'
+                : '3D VIRTUAL ISLAMIC HERITAGE TOUR'}
             </p>
-            <h1 className="text-lg md:text-xl font-semibold tracking-tight text-white">Masjid 1000 Doa</h1>
-            <p className="text-[13px] md:text-[14px] text-white/65 mt-0.5 leading-snug">{t.welcomeSubtitle}</p>
+            <h1 className="font-heritage text-[22px] md:text-[25px] font-bold tracking-[0.09em] leading-tight text-[#f7f1e1] mt-1.5">
+              MASJID AL-KHAIRIAH
+            </h1>
+            <p className="font-heritage-sub text-[15px] md:text-[16px] font-semibold text-white/85 tracking-[0.02em] mt-0.5">
+              Sungai Pinang Kecil, Pulau Pangkor, Perak
+            </p>
+            <div className="flex items-center justify-center gap-2.5 mt-1.5">
+              <span className="h-px w-8 bg-gradient-to-r from-transparent to-[#d4af37]/60" />
+              <p dir="rtl" className="font-arabic text-[20px] leading-none text-[#d4af37]">
+                مسجد الخيرية
+              </p>
+              <span className="h-px w-8 bg-gradient-to-l from-transparent to-[#d4af37]/60" />
+            </div>
           </div>
 
           {/* Scrollable Character Picker */}

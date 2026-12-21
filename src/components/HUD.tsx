@@ -702,8 +702,8 @@ export function HUD({
           >
             مسجد الخيرية
           </span>
-          <span className="text-[12px] landscape:text-[11px] font-medium text-white/95 whitespace-nowrap">
-            Masjid 1000 Doa
+          <span className="font-heritage text-[12px] landscape:text-[11px] font-bold tracking-[0.04em] text-[#f6f2e7] whitespace-nowrap">
+            MASJID AL-KHAIRIAH
           </span>
         </span>
       </button>
@@ -883,7 +883,7 @@ export function HUD({
         (isTouch ? (
           <AdaptiveCard
             isTouch={true}
-            title="Masjid 1000 Doa"
+            title="Masjid Al-Khairiah"
             arabicTitle="مسجد الخيرية"
             onClose={() => setSheet(null)}
             closeLabel={t.close}
