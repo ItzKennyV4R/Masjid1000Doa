@@ -37,6 +37,7 @@ import { createContactShadowTexture } from './textures';
 import { resolveSplat25DCollision } from './splatCollision';
 import { refineMosqueSplats } from './splatRefinement';
 import { buildStaircasePatchMesh } from './splatStairs';
+import { buildGlassPartitionMesh, GlassPartitionPatch } from './splatPartition';
 
 export interface SplatLoadStatus {
   state: 'idle' | 'loading' | 'ready' | 'error';
@@ -139,6 +140,7 @@ export class MosqueWorldEngine {
   private splatGroup: THREE.Group | null = null;
   private splatMesh: SplatMesh | null = null;
   private stairPatch: { group: THREE.Group; dispose: () => void } | null = null;
+  private partitionPatch: GlassPartitionPatch | null = null;
   private stairPatchEnabled = true;
   private splatTransform: SplatTransformConfig = { ...DEFAULT_SPLAT_TRANSFORM };
   private interiorMode: InteriorMode = 'splat';
@@ -402,6 +404,19 @@ export class MosqueWorldEngine {
       );
       this.stairPatch.group.visible = this.stairPatchEnabled;
       group.add(this.stairPatch.group);
+
+      // Attach crisp 3D frosted glass partition (with Allah / Muhammad octagonal medallions)
+      if (this.partitionPatch) {
+        this.partitionPatch.dispose();
+        this.partitionPatch = null;
+      }
+      this.partitionPatch = buildGlassPartitionMesh(
+        DEFAULT_SPLAT_TRANSFORM.offsetX,
+        DEFAULT_SPLAT_TRANSFORM.offsetY,
+        DEFAULT_SPLAT_TRANSFORM.offsetZ,
+        maxAniso,
+      );
+      group.add(this.partitionPatch.group);
 
       this.splatMesh = splatMesh;
       this.splatGroup = group;
@@ -1250,6 +1265,10 @@ export class MosqueWorldEngine {
     if (this.stairPatch) {
       this.stairPatch.dispose();
       this.stairPatch = null;
+    }
+    if (this.partitionPatch) {
+      this.partitionPatch.dispose();
+      this.partitionPatch = null;
     }
     if (this.splatMesh) {
       this.splatMesh.dispose();

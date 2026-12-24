@@ -75,20 +75,24 @@ export function refineMosqueSplats(splatMesh: SplatMesh): void {
         nextOpacity = 0;
       }
 
-      // 2c. Hazy / streaky oversized blur splats on the 3-panel frosted glass partition
-      if (
-        nextOpacity > 0 &&
-        wx >= -3.4 &&
-        wx <= 4.5 &&
-        wz >= -5.6 &&
-        wz <= -3.7 &&
-        wy >= 0.15 &&
-        wy <= 2.05
-      ) {
-        const expectedZ = -4.0 + ((wx - -3.2) / 7.2) * -1.2;
-        if (Math.abs(wz - expectedZ) < 0.35 && maxScale > 0.11 && opacity < 0.78) {
-          scaleFactor = Math.min(scaleFactor, 0.68);
-          nextOpacity *= 0.72;
+      // 2c. Remove blurry/hazy splat glass partition & leaning whiteboard along the exact
+      //     U-shaped footprint (P0->P1->P2->P3) so our crisp 3D glass partition replaces it cleanly
+      if (nextOpacity > 0 && wy >= 0.045 && wy <= 2.08 && wx >= -3.9 && wx <= 4.75 && wz >= -7.65 && wz <= -3.65) {
+        const distSeg = (ax: number, az: number, bx: number, bz: number): number => {
+          const abx = bx - ax;
+          const abz = bz - az;
+          const lenSq = abx * abx + abz * abz;
+          const t = Math.max(0, Math.min(1, ((wx - ax) * abx + (wz - az) * abz) / lenSq));
+          return Math.hypot(wx - (ax + abx * t), wz - (az + abz * t));
+        };
+        const dWest = distSeg(-3.4, -6.52, -3.12, -3.96);
+        const dFront = distSeg(-3.12, -3.96, 4.34, -5.16);
+        const dEast = distSeg(4.34, -5.16, 4.05, -7.45);
+        // Slightly wider clearance on the outer West side near P1 to also remove the leaning whiteboard
+        const isWhiteboard =
+          wx >= -3.55 && wx <= -2.95 && wz >= -4.95 && wz <= -3.75 && wy <= 0.96;
+        if (dWest < 0.24 || dFront < 0.24 || dEast < 0.24 || isWhiteboard) {
+          nextOpacity = 0;
         }
       }
     }
