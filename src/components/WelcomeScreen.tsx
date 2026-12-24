@@ -12,7 +12,6 @@ import {
   createRandomAvatar,
   GARMENT_SWATCHES,
   Gender,
-  HEADWEAR_OPTIONS,
   Language,
   OUTFIT_OPTIONS,
   OutfitOptionDef,
@@ -169,7 +168,6 @@ export function WelcomeScreen({
   };
 
   const outfitsForGender = OUTFIT_OPTIONS.filter((o) => o.gender === avatar.gender);
-  const headwearForGender = HEADWEAR_OPTIONS.filter((h) => h.gender === avatar.gender);
 
   return (
     <div
@@ -298,50 +296,26 @@ export function WelcomeScreen({
               />
             </div>
 
-            {/* Boy / Girl + Footwear */}
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <span className="block text-[13px] font-medium text-white/70 mb-1.5">
-                  {t.characterLabel}
-                </span>
-                <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-white/6">
-                  {(['male', 'female'] as Gender[]).map((g) => (
-                    <button
-                      key={g}
-                      type="button"
-                      onClick={() => handleCharacterSwitch(g)}
-                      className={`h-10 rounded-xl text-[14px] font-medium transition-colors cursor-pointer ${
-                        avatar.gender === g
-                          ? 'bg-[#d4af37] text-[#111318]'
-                          : 'text-white/75 hover:text-white'
-                      }`}
-                    >
-                      {g === 'male' ? (lang === 'bm' ? 'Lelaki' : 'Boy') : lang === 'bm' ? 'Wanita' : 'Girl'}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <span className="block text-[13px] font-medium text-white/70 mb-1.5">
-                  {t.footwearLabel}
-                </span>
-                <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-white/6">
-                  {(['socks', 'barefoot'] as const).map((fw) => (
-                    <button
-                      key={fw}
-                      type="button"
-                      onClick={() => update({ indoorFootwear: fw })}
-                      className={`h-10 rounded-xl text-[13px] font-medium transition-colors truncate px-1 cursor-pointer ${
-                        avatar.indoorFootwear === fw
-                          ? 'bg-white/16 text-[#d4af37]'
-                          : 'text-white/70 hover:text-white'
-                      }`}
-                    >
-                      {fw === 'socks' ? t.socks : t.barefoot}
-                    </button>
-                  ))}
-                </div>
+            {/* Boy / Girl */}
+            <div>
+              <span className="block text-[13px] font-medium text-white/70 mb-1.5">
+                {t.characterLabel}
+              </span>
+              <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-white/6">
+                {(['male', 'female'] as Gender[]).map((g) => (
+                  <button
+                    key={g}
+                    type="button"
+                    onClick={() => handleCharacterSwitch(g)}
+                    className={`h-10 rounded-xl text-[14px] font-medium transition-colors cursor-pointer ${
+                      avatar.gender === g
+                        ? 'bg-[#d4af37] text-[#111318]'
+                        : 'text-white/75 hover:text-white'
+                    }`}
+                  >
+                    {g === 'male' ? (lang === 'bm' ? 'Lelaki' : 'Boy') : lang === 'bm' ? 'Wanita' : 'Girl'}
+                  </button>
+                ))}
               </div>
             </div>
 
@@ -392,32 +366,6 @@ export function WelcomeScreen({
                       }`}
                     >
                       {opt.label[lang]}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Headwear / Veil */}
-            <div>
-              <span className="block text-[13px] font-medium text-white/70 mb-2">
-                {t.headwearLabel}
-              </span>
-              <div className="flex flex-wrap gap-2">
-                {headwearForGender.map((hw) => {
-                  const active = avatar.headwear === hw.id;
-                  return (
-                    <button
-                      key={hw.id}
-                      type="button"
-                      onClick={() => update({ headwear: hw.id })}
-                      className={`min-h-[40px] px-3.5 rounded-full text-[13px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                        active
-                          ? 'bg-[#d4af37]/20 text-[#d4af37] border border-[#d4af37]/60'
-                          : 'bg-white/6 text-white/80 border border-transparent hover:bg-white/10'
-                      }`}
-                    >
-                      {hw.label[lang]}
                     </button>
                   );
                 })}

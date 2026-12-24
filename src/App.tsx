@@ -14,6 +14,7 @@ import {
   EmoteId,
   HotspotDef,
   Language,
+  OUTFIT_OPTIONS,
   SplatTransformConfig,
   TOUR_STOPS,
   TRANSLATIONS,
@@ -27,11 +28,21 @@ function loadSessionState(): { avatar: AvatarConfig; lang: Language } {
     const raw = sessionStorage.getItem(SESSION_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
+      const merged: AvatarConfig = {
+        ...DEFAULT_AVATAR,
+        ...(parsed.avatar || {}),
+      };
+      const validOutfit =
+        OUTFIT_OPTIONS.find((o) => o.id === merged.outfit && o.gender === merged.gender) ??
+        OUTFIT_OPTIONS.find((o) => o.gender === merged.gender) ??
+        OUTFIT_OPTIONS[0];
+      if (validOutfit && merged.outfit !== validOutfit.id) {
+        merged.outfit = validOutfit.id;
+        merged.headwear = validOutfit.defaultHeadwear;
+        merged.headwearColor = validOutfit.defaultHeadwearColor;
+      }
       return {
-        avatar: {
-          ...DEFAULT_AVATAR,
-          ...(parsed.avatar || {}),
-        },
+        avatar: merged,
         lang: parsed.lang === 'en' ? 'en' : 'bm',
       };
     }

@@ -202,26 +202,6 @@ export const OUTFIT_OPTIONS: OutfitOptionDef[] = [
     defaultHeadwearColor: '#ece6d8',
     label: { bm: 'Jubah & Serban', en: 'Jubah & Serban' },
   },
-  {
-    id: 'kurta',
-    gender: 'male',
-    defaultHeadwear: 'kopiah',
-    defaultFabric: 'cotton',
-    defaultPrimary: '#1d3557',
-    defaultSecondary: '#24272e',
-    defaultHeadwearColor: '#ece6d8',
-    label: { bm: 'Kurta & Kopiah', en: 'Kurta & Kopiah' },
-  },
-  {
-    id: 'shirt_trousers',
-    gender: 'male',
-    defaultHeadwear: 'kopiah',
-    defaultFabric: 'cotton',
-    defaultPrimary: '#496859',
-    defaultSecondary: '#24272e',
-    defaultHeadwearColor: '#16171b',
-    label: { bm: 'Kemeja & Seluar', en: 'Shirt & Trousers' },
-  },
   // Girl outfits
   {
     id: 'baju_kurung',
@@ -234,16 +214,6 @@ export const OUTFIT_OPTIONS: OutfitOptionDef[] = [
     label: { bm: 'Baju Kurung & Tudung', en: 'Baju Kurung & Tudung' },
   },
   {
-    id: 'telekung',
-    gender: 'female',
-    defaultHeadwear: 'telekung_hood',
-    defaultFabric: 'cotton',
-    defaultPrimary: '#f4f1ea',
-    defaultSecondary: '#eae5da',
-    defaultHeadwearColor: '#f4f1ea',
-    label: { bm: 'Telekung', en: 'Telekung' },
-  },
-  {
     id: 'abaya',
     gender: 'female',
     defaultHeadwear: 'hijab_shawl',
@@ -252,16 +222,6 @@ export const OUTFIT_OPTIONS: OutfitOptionDef[] = [
     defaultSecondary: '#24272e',
     defaultHeadwearColor: '#b69c75',
     label: { bm: 'Abaya & Hijab', en: 'Abaya & Hijab' },
-  },
-  {
-    id: 'tunic_skirt',
-    gender: 'female',
-    defaultHeadwear: 'khimar',
-    defaultFabric: 'cotton',
-    defaultPrimary: '#4b2d4a',
-    defaultSecondary: '#24272e',
-    defaultHeadwearColor: '#dcd2c0',
-    label: { bm: 'Tunik & Skirt Labuh', en: 'Tunic & Long Skirt' },
   },
 ];
 
@@ -311,16 +271,8 @@ export function createRandomAvatar(currentName: string, keepGender?: Gender): Av
     picked.id === 'telekung'
       ? '#f4f1ea'
       : GARMENT_SWATCHES[Math.floor(Math.random() * GARMENT_SWATCHES.length)].hex;
-  const headwearPool = HEADWEAR_OPTIONS.filter(
-    (h) => h.gender === gender && (picked.id === 'telekung' ? h.id === 'telekung_hood' : true),
-  );
-  const hw = headwearPool[Math.floor(Math.random() * headwearPool.length)]?.id ?? picked.defaultHeadwear;
-  const headwearColor =
-    hw === 'songkok'
-      ? '#16171b'
-      : hw === 'telekung_hood'
-        ? '#f4f1ea'
-        : GARMENT_SWATCHES[Math.floor(Math.random() * GARMENT_SWATCHES.length)].hex;
+  const hw = picked.defaultHeadwear;
+  const headwearColor = picked.defaultHeadwearColor;
 
   return {
     ...DEFAULT_AVATAR,
