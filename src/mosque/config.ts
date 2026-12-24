@@ -187,7 +187,7 @@ export const OUTFIT_OPTIONS: OutfitOptionDef[] = [
     gender: 'male',
     defaultHeadwear: 'songkok',
     defaultFabric: 'silk',
-    defaultPrimary: '#165a47',
+    defaultPrimary: '#1d3557',
     defaultSecondary: '#d4af37',
     defaultHeadwearColor: '#16171b',
     label: { bm: 'Baju Melayu & Songkok', en: 'Baju Melayu & Songkok' },
@@ -256,10 +256,10 @@ export const DEFAULT_AVATAR: AvatarConfig = {
   outfit: 'baju_melayu',
   headwear: 'songkok',
   fabric: 'silk',
-  primaryColor: '#165a47',
+  primaryColor: '#1d3557',
   secondaryColor: '#d4af37',
   headwearColor: '#16171b',
-  indoorFootwear: 'socks',
+  indoorFootwear: 'barefoot',
 };
 
 export function createRandomAvatar(currentName: string, keepGender?: Gender): AvatarConfig {
@@ -286,7 +286,7 @@ export function createRandomAvatar(currentName: string, keepGender?: Gender): Av
     primaryColor: primary,
     secondaryColor: picked.defaultSecondary,
     headwearColor,
-    indoorFootwear: Math.random() < 0.5 ? 'socks' : 'barefoot',
+    indoorFootwear: 'barefoot',
   };
 }
 

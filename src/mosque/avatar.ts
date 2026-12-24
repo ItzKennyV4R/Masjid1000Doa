@@ -25,6 +25,7 @@ import {
   buildRetargetedCustomWalkClip,
   buildRetargetedProceduralWalkClip,
   captureSkeletonRestPose,
+  loadMixamoIdleAsset,
   loadMixamoWalkAsset,
   MixamoWalkAsset,
   TargetRestMap,
@@ -38,6 +39,7 @@ import {
   buildConformingBeardGeometry,
   buildSculptedPalmGeometry,
 } from './avatarAnatomy';
+import { buildSkinnedMaleOutfitMeshes } from './skinnedMaleGarments';
 import { AvatarConfig, EMOTES, EmoteId, Gender } from './config';
 import {
   attachClothSwayShader,
@@ -381,10 +383,12 @@ export class MosqueAvatar {
   private customHasSkeleton = false;
   private customHasEmbeddedAnims = false;
   private customHasFbxWalk = false;
+  private customHasFbxIdle = false;
   private wasUsingCustomFbxWalk = false;
   private proceduralRestBones: TargetRestMap = new Map();
   private customRestBones: TargetRestMap = new Map();
   private fbxWalkAssets: Partial<Record<Gender, MixamoWalkAsset>> = {};
+  private fbxIdleAssets: Partial<Record<Gender, MixamoWalkAsset>> = {};
   private customPartRig: CustomPartRig = {};
   private customRestY = 0;
   private customWalkPhase = 0;
@@ -929,65 +933,102 @@ export class MosqueAvatar {
   }
 
   private async loadExternalWalkAnimations() {
-    const [maleAsset, femaleAsset] = await Promise.all([
+    const [maleWalk, femaleWalk, maleIdle, femaleIdle] = await Promise.all([
       loadMixamoWalkAsset('male'),
       loadMixamoWalkAsset('female'),
+      loadMixamoIdleAsset('male'),
+      loadMixamoIdleAsset('female'),
     ]);
-    if (maleAsset) this.fbxWalkAssets.male = maleAsset;
-    if (femaleAsset) this.fbxWalkAssets.female = femaleAsset;
+    if (maleWalk) this.fbxWalkAssets.male = maleWalk;
+    if (femaleWalk) this.fbxWalkAssets.female = femaleWalk;
+    if (maleIdle) this.fbxIdleAssets.male = maleIdle;
+    if (femaleIdle) this.fbxIdleAssets.female = femaleIdle;
     this.applyFbxWalkClipForActiveModel();
   }
 
   private applyFbxWalkClipForActiveModel() {
-    const asset = this.fbxWalkAssets[this.config.gender];
-    if (!asset) return;
+    const walkAsset = this.fbxWalkAssets[this.config.gender];
+    const idleAsset = this.fbxIdleAssets[this.config.gender];
+    if (!walkAsset && !idleAsset) return;
 
     const wasMoving = this.currentAnim === 'walk' || this.currentAnim === 'run';
+    const wasIdle = this.currentAnim === 'idle';
 
     if (this.customModelRoot) {
       if (this.customHasEmbeddedAnims || this.customRestBones.size === 0) return;
-      const walkClip = buildRetargetedCustomWalkClip(asset, this.customRestBones, 'walk');
-      if (!walkClip) return;
-      const runClip = walkClip.clone();
-      runClip.name = 'run';
 
-      this.actions.walk?.stop();
-      this.actions.run?.stop();
+      if (walkAsset) {
+        const walkClip = buildRetargetedCustomWalkClip(walkAsset, this.customRestBones, 'walk');
+        if (walkClip) {
+          const runClip = walkClip.clone();
+          runClip.name = 'run';
+          this.actions.walk?.stop();
+          this.actions.run?.stop();
+          const walkAction = this.mixer.clipAction(walkClip);
+          walkAction.loop = THREE.LoopRepeat;
+          const runAction = this.mixer.clipAction(runClip);
+          runAction.loop = THREE.LoopRepeat;
+          this.actions.walk = walkAction;
+          this.actions.run = runAction;
+          this.customHasFbxWalk = true;
+        }
+      }
 
-      const walkAction = this.mixer.clipAction(walkClip);
-      walkAction.loop = THREE.LoopRepeat;
-      const runAction = this.mixer.clipAction(runClip);
-      runAction.loop = THREE.LoopRepeat;
+      if (idleAsset) {
+        const idleClip = buildRetargetedCustomWalkClip(idleAsset, this.customRestBones, 'idle');
+        if (idleClip) {
+          this.actions.idle?.stop();
+          const idleAction = this.mixer.clipAction(idleClip);
+          idleAction.loop = THREE.LoopRepeat;
+          this.actions.idle = idleAction;
+          this.customHasFbxIdle = true;
+        }
+      }
 
-      this.actions.walk = walkAction;
-      this.actions.run = runAction;
-      this.customHasFbxWalk = true;
-
-      if (wasMoving && !this.activeEmote) {
-        this.actions[this.currentAnim]?.reset().play();
+      if (!this.activeEmote) {
+        if (wasMoving && this.actions[this.currentAnim]) {
+          this.actions[this.currentAnim]?.reset().play();
+        } else if (wasIdle && this.actions.idle) {
+          this.actions.idle.reset().play();
+        }
       }
       return;
     }
 
     if (this.proceduralRestBones.size === 0) return;
-    const walkClip = buildRetargetedProceduralWalkClip(asset, this.proceduralRestBones, 'walk');
-    if (!walkClip) return;
-    const runClip = walkClip.clone();
-    runClip.name = 'run';
 
-    this.actions.walk?.stop();
-    this.actions.run?.stop();
+    if (walkAsset) {
+      const walkClip = buildRetargetedProceduralWalkClip(walkAsset, this.proceduralRestBones, 'walk');
+      if (walkClip) {
+        const runClip = walkClip.clone();
+        runClip.name = 'run';
+        this.actions.walk?.stop();
+        this.actions.run?.stop();
+        const walkAction = this.mixer.clipAction(walkClip);
+        walkAction.loop = THREE.LoopRepeat;
+        const runAction = this.mixer.clipAction(runClip);
+        runAction.loop = THREE.LoopRepeat;
+        this.actions.walk = walkAction;
+        this.actions.run = runAction;
+      }
+    }
 
-    const walkAction = this.mixer.clipAction(walkClip);
-    walkAction.loop = THREE.LoopRepeat;
-    const runAction = this.mixer.clipAction(runClip);
-    runAction.loop = THREE.LoopRepeat;
+    if (idleAsset) {
+      const idleClip = buildRetargetedProceduralWalkClip(idleAsset, this.proceduralRestBones, 'idle');
+      if (idleClip) {
+        this.actions.idle?.stop();
+        const idleAction = this.mixer.clipAction(idleClip);
+        idleAction.loop = THREE.LoopRepeat;
+        this.actions.idle = idleAction;
+      }
+    }
 
-    this.actions.walk = walkAction;
-    this.actions.run = runAction;
-
-    if (wasMoving && !this.activeEmote) {
-      this.actions[this.currentAnim]?.reset().play();
+    if (!this.activeEmote) {
+      if (wasMoving && this.actions[this.currentAnim]) {
+        this.actions[this.currentAnim]?.reset().play();
+      } else if (wasIdle && this.actions.idle) {
+        this.actions.idle.reset().play();
+      }
     }
   }
 
@@ -1788,6 +1829,7 @@ export class MosqueAvatar {
     this.customIsRpmPose = false;
     this.customArmRelaxX = 0;
     this.customHasFbxWalk = false;
+    this.customHasFbxIdle = false;
     this.customPartRig = {};
     this.customRestBones = captureSkeletonRestPose(model, 'canonical');
     this.customTriangleCount = 0;
@@ -2160,6 +2202,36 @@ export class MosqueAvatar {
     }
     for (const m of this.customFootwearMeshes) {
       m.visible = this.isOutdoors;
+    }
+
+    // Preferred path for rigged single-mesh male GLB (boy.glb):
+    // Mount real-time SkinnedMesh garments directly bound to boy.glb's exact Skeleton
+    // for seamless shoulders, elbows, waist, knees, flowing robe/sampin, and barefoot feet.
+    if (shouldMountOverlay && this.customAtlasSkinnedMesh && this.customAtlasSkinnedMesh.parent) {
+      const skinnedPieces = buildSkinnedMaleOutfitMeshes(
+        this.customAtlasSkinnedMesh,
+        outfit,
+        {
+          primaryCloth: this.primaryClothMat,
+          secondaryCloth: this.secondaryClothMat,
+          songket: this.songketMat,
+          gold: this.goldMat,
+          skin: this.skinMat,
+          sock: this.sockMat,
+        },
+        this.isOutdoors,
+        indoorFootwear,
+        this.isRemoteLod,
+      );
+      if (skinnedPieces && skinnedPieces.length > 0) {
+        const skinnedGroup = new THREE.Group();
+        for (const piece of skinnedPieces) {
+          skinnedGroup.add(piece);
+        }
+        this.customAtlasSkinnedMesh.parent.add(skinnedGroup);
+        this.customOutfitHolders.push(skinnedGroup);
+        return;
+      }
     }
 
     const rig = this.customPartRig;
@@ -2846,22 +2918,37 @@ export class MosqueAvatar {
       !this.activeEmote &&
       moveSpeed > 0.12;
 
-    if (this.customModelRoot && this.customHasFbxWalk && !this.customHasEmbeddedAnims && !useCustomFbxWalk) {
+    const useCustomFbxIdle =
+      Boolean(this.customModelRoot) &&
+      this.customHasFbxIdle &&
+      !this.customHasEmbeddedAnims &&
+      !this.activeEmote &&
+      moveSpeed <= 0.12;
+
+    const useCustomFbxAnim = useCustomFbxWalk || useCustomFbxIdle;
+
+    if (
+      this.customModelRoot &&
+      (this.customHasFbxWalk || this.customHasFbxIdle) &&
+      !this.customHasEmbeddedAnims &&
+      !useCustomFbxAnim
+    ) {
       if (this.wasUsingCustomFbxWalk) {
         this.actions.walk?.stop();
         this.actions.run?.stop();
-        // Reset all 65 skeleton bones (shoulders, spine segments, hands/fingers) cleanly to rest pose
+        this.actions.idle?.stop();
+        // Reset all skeleton bones (shoulders, spine segments, hands/fingers) cleanly to rest pose
         for (const info of this.customRestBones.values()) {
           info.bone.quaternion.copy(info.restLocalQ);
           info.bone.position.copy(info.restLocalPos);
         }
       }
     }
-    this.wasUsingCustomFbxWalk = useCustomFbxWalk;
+    this.wasUsingCustomFbxWalk = useCustomFbxAnim;
 
     this.mixer.update(dt);
     if (this.customModelRoot) {
-      if (useCustomFbxWalk) {
+      if (useCustomFbxAnim) {
         this.customModelRoot.position.y = this.customRestY;
         this.customModelRoot.rotation.x = 0;
         this.customModelRoot.rotation.y = 0;
@@ -2998,6 +3085,7 @@ export class MosqueAvatar {
     this.customIsRpmPose = false;
     this.customArmRelaxX = 0;
     this.customHasFbxWalk = false;
+    this.customHasFbxIdle = false;
     this.wasUsingCustomFbxWalk = false;
     this.customPartRig = {};
     this.customRestBones = new Map();

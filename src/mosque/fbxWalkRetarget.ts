@@ -16,6 +16,11 @@ export const WALK_FBX_URLS: Record<Gender, string> = {
   female: '/animations/walking.fbx',
 };
 
+export const IDLE_FBX_URLS: Record<Gender, string> = {
+  male: '/animations/idle.fbx',
+  female: '/animations/idle.fbx',
+};
+
 interface SourceBoneRest {
   restLocalQuat: THREE.Quaternion;
   restWorldQuat: THREE.Quaternion;
@@ -62,11 +67,7 @@ const MIXAMO_TO_PROCEDURAL: Record<string, string> = {
 /** Procedural arm bones rest hanging down (-Y), whereas Mixamo arms rest in T-pose (±X). */
 const PROCEDURAL_ARM_KEYS = new Set(['leftarm', 'leftforearm', 'rightarm', 'rightforearm']);
 
-/**
- * Loads and caches a Mixamo walking FBX animation for the given gender.
- */
-export function loadMixamoWalkAsset(gender: Gender): Promise<MixamoWalkAsset | null> {
-  const url = WALK_FBX_URLS[gender];
+function loadMixamoFbxAsset(url: string, gender: Gender): Promise<MixamoWalkAsset | null> {
   if (!assetCache[url]) {
     assetCache[url] = new Promise<MixamoWalkAsset | null>((resolve) => {
       const loader = new FBXLoader();
@@ -107,6 +108,20 @@ export function loadMixamoWalkAsset(gender: Gender): Promise<MixamoWalkAsset | n
     });
   }
   return assetCache[url]!;
+}
+
+/**
+ * Loads and caches a Mixamo walking FBX animation for the given gender.
+ */
+export function loadMixamoWalkAsset(gender: Gender): Promise<MixamoWalkAsset | null> {
+  return loadMixamoFbxAsset(WALK_FBX_URLS[gender], gender);
+}
+
+/**
+ * Loads and caches a Mixamo idle FBX animation for the given gender.
+ */
+export function loadMixamoIdleAsset(gender: Gender): Promise<MixamoWalkAsset | null> {
+  return loadMixamoFbxAsset(IDLE_FBX_URLS[gender], gender);
 }
 
 export interface TargetBoneRest {
