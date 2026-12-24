@@ -91,12 +91,12 @@ interface HUDProps {
  */
 function detectTouchInput(): boolean {
   if (typeof window === 'undefined') return false;
-  const hasCoarsePointer =
-    window.matchMedia('(pointer: coarse)').matches ||
-    window.matchMedia('(any-pointer: coarse)').matches;
+  const primaryCoarse = window.matchMedia('(pointer: coarse)').matches;
+  const primaryFine = window.matchMedia('(pointer: fine)').matches;
   const hasTouchSupport = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
   const uaMobile = /Android|iPhone|iPad|iPod|Mobile|Tablet/i.test(navigator.userAgent);
-  return (hasCoarsePointer && hasTouchSupport) || (uaMobile && hasTouchSupport);
+  if (uaMobile && hasTouchSupport) return true;
+  return primaryCoarse && !primaryFine && hasTouchSupport;
 }
 
 /**
@@ -112,6 +112,7 @@ function AdaptiveCard({
   closeLabel,
   dimmed = true,
   isTour = false,
+  centered = false,
   children,
 }: {
   isTouch: boolean;
@@ -121,6 +122,7 @@ function AdaptiveCard({
   closeLabel: string;
   dimmed?: boolean;
   isTour?: boolean;
+  centered?: boolean;
   children: React.ReactNode;
 }) {
   const dragStartY = useRef<number | null>(null);
@@ -146,8 +148,8 @@ function AdaptiveCard({
     setDragOffset(0);
   };
 
-  // PC / Laptop: centred card (or lower-centre non-dimmed card for Guided Tour)
-  if (!isTouch) {
+  // PC / Laptop (or explicitly centered modal): centred card (or lower-centre non-dimmed card for Guided Tour)
+  if (!isTouch || centered) {
     return (
       <div
         className={`fixed inset-0 z-30 flex justify-center p-4 pointer-events-none ${
@@ -166,7 +168,7 @@ function AdaptiveCard({
           role="dialog"
           aria-label={title}
           className={`ui-sheet relative z-10 pointer-events-auto w-full rounded-3xl flex flex-col animate-fade-in ${
-            isTour ? 'max-w-lg' : 'max-w-md max-h-[80dvh]'
+            isTour ? 'max-w-lg' : 'max-w-md max-h-[85dvh]'
           }`}
         >
           {/* Card Header (no drag handle on PC) */}
@@ -754,6 +756,7 @@ export function HUD({
       {showControlsGuide && (
         <AdaptiveCard
           isTouch={isTouch}
+          centered={true}
           title={lang === 'bm' ? 'Panduan Kawalan' : 'Control Guide'}
           onClose={dismissControlsGuide}
           closeLabel={t.close}
