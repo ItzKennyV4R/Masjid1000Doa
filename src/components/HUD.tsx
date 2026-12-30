@@ -62,6 +62,16 @@ interface HUDProps {
   onToggleFirstThird: () => void;
   onToggle360: () => void;
   onCaptureSnapshot: () => void;
+  panoList: Array<{
+    id: string;
+    index: number;
+    titleBm: string;
+    titleEn: string;
+    thumb: string;
+    baseUrl: string;
+  }>;
+  panoIndex: number;
+  onSelectPano: (idx: number) => void;
   onTriggerEmote: (emote: EmoteId) => void;
   onJoystickMove: (x: number, y: number) => void;
   getMinimapSnapshot: () => MinimapSnapshot | null;
@@ -262,6 +272,9 @@ export function HUD({
   onToggleFirstThird,
   onToggle360,
   onCaptureSnapshot,
+  panoList,
+  panoIndex,
+  onSelectPano,
   onTriggerEmote,
   onJoystickMove,
   getMinimapSnapshot,
@@ -286,6 +299,7 @@ export function HUD({
 }: HUDProps) {
   const t = TRANSLATIONS[lang];
   const [sheet, setSheet] = useState<SheetKind>(null);
+  const [showAllAngles, setShowAllAngles] = useState(false);
   const [showMinimap, setShowMinimap] = useState(false); // Hidden by default
   const [titleVisible, setTitleVisible] = useState(true);
   const [emoteBarActive, setEmoteBarActive] = useState(true);
@@ -597,7 +611,7 @@ export function HUD({
         </span>
       </button>
 
-      {/* 360° Photo View */}
+      {/* 360° HD Interior Photo Mode */}
       <button
         type="button"
         onClick={() => {
@@ -608,15 +622,11 @@ export function HUD({
       >
         <span className="flex items-center gap-3">
           <Camera className="w-[18px] h-[18px] text-[#d4af37] shrink-0" />
-          <span>360°</span>
+          <span>{t.view360}</span>
         </span>
-        <span
-          className={`text-[13px] font-medium ${
-            cameraMode === 'photo360' ? 'text-[#d4af37]' : 'text-white/45'
-          }`}
-        >
-          {cameraMode === 'photo360' ? 'On' : 'Off'}
-        </span>
+        {cameraMode === 'photo360' && (
+          <span className="text-[13px] font-semibold text-[#d4af37]">On</span>
+        )}
       </button>
 
       {/* Minimap On / Off */}
@@ -752,7 +762,7 @@ export function HUD({
         </div>
       )}
 
-      {/* ENTRY CONTROL INSTRUCTIONS — Shown once right after entering the mosque (PC/Laptop or Mobile/Tablet) */}
+      {/* ENTRY CONTROL INSTRUCTIONS */}
       {showControlsGuide && (
         <AdaptiveCard
           isTouch={isTouch}
@@ -814,25 +824,6 @@ export function HUD({
         </AdaptiveCard>
       )}
 
-      {/* Optional 360° Snapshot Button (only when 360° view is enabled from Menu) */}
-      {cameraMode === 'photo360' && !anyOverlayOpen && (
-        <div
-          className="fixed left-1/2 -translate-x-1/2 z-20 pointer-events-auto animate-fade-in"
-          style={{
-            bottom: 'calc(max(14px, env(safe-area-inset-bottom)) + 64px)',
-          }}
-        >
-          <button
-            type="button"
-            onClick={onCaptureSnapshot}
-            className="btn-gold-flat h-11 px-5 rounded-full text-[15px] font-semibold flex items-center gap-2 cursor-pointer"
-          >
-            <Download className="w-4 h-4" />
-            <span>{t.photoSnap}</span>
-          </button>
-        </div>
-      )}
-
       {/* 3. BOTTOM LEFT — Outline-Only Joystick (TOUCH DEVICES ONLY; never rendered on PC) */}
       {isTouch && !anyOverlayOpen && cameraMode !== 'photo360' && (
         <div
@@ -845,6 +836,118 @@ export function HUD({
             onMove={onJoystickMove}
             ariaLabel={lang === 'bm' ? 'Kawalan pergerakan' : 'Movement control'}
           />
+        </div>
+      )}
+
+      {/* 40-ANGLE HD 360° INTERIOR NAVIGATOR */}
+      {cameraMode === 'photo360' && !anyOverlayOpen && panoList.length > 0 && (
+        <div
+          className="fixed left-1/2 -translate-x-1/2 z-20 pointer-events-auto w-[min(94vw,520px)] flex flex-col gap-2"
+          style={{ bottom: 'calc(max(14px, env(safe-area-inset-bottom)) + 58px)' }}
+        >
+          {showAllAngles && (
+            <div className="ui-glass rounded-2xl p-2 grid grid-cols-5 sm:grid-cols-8 gap-1.5 max-h-44 overflow-y-auto">
+              {panoList.map((p, idx) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => {
+                    onSelectPano(idx);
+                    setShowAllAngles(false);
+                  }}
+                  className={`relative rounded-lg overflow-hidden border transition-all cursor-pointer ${
+                    idx === panoIndex
+                      ? 'border-[#d4af37] ring-1 ring-[#d4af37]'
+                      : 'border-white/15 opacity-80 hover:opacity-100'
+                  }`}
+                >
+                  <img
+                    src={p.thumb}
+                    alt={lang === 'bm' ? p.titleBm : p.titleEn}
+                    className="w-full h-10 object-cover"
+                    loading="lazy"
+                  />
+                  <span className="absolute bottom-0.5 right-0.5 px-1 rounded bg-black/70 text-[10px] text-white font-semibold">
+                    {idx + 1}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="ui-glass rounded-2xl px-2.5 py-2 flex flex-col gap-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => onSelectPano((panoIndex - 1 + panoList.length) % panoList.length)}
+                  aria-label="Prev"
+                  className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowAllAngles((v) => !v)}
+                  className="px-2.5 h-8 rounded-full bg-white/8 hover:bg-white/15 text-[12.5px] font-medium text-white cursor-pointer"
+                >
+                  {lang === 'bm' ? `Sudut ${panoIndex + 1} / ${panoList.length}` : `Angle ${panoIndex + 1} / ${panoList.length}`}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onSelectPano((panoIndex + 1) % panoList.length)}
+                  aria-label="Next"
+                  className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={onCaptureSnapshot}
+                  className="btn-gold-flat h-8 px-3 rounded-full text-[12.5px] font-semibold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>{t.photoSnap}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onToggle360}
+                  aria-label={t.close}
+                  className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+              {panoList.map((p, idx) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => onSelectPano(idx)}
+                  className={`relative shrink-0 w-12 h-8 rounded-lg overflow-hidden border transition-all cursor-pointer ${
+                    idx === panoIndex
+                      ? 'border-[#d4af37] ring-1 ring-[#d4af37]'
+                      : 'border-white/15 opacity-75 hover:opacity-100'
+                  }`}
+                >
+                  <img
+                    src={p.thumb}
+                    alt={lang === 'bm' ? p.titleBm : p.titleEn}
+                    className="w-full h-full object-cover"
+                    loading="lazy"
+                  />
+                  <span className="absolute bottom-0 right-0.5 text-[9px] font-bold text-white drop-shadow">
+                    {idx + 1}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
       )}
 

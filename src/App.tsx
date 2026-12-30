@@ -21,6 +21,16 @@ import {
 } from './mosque/config';
 import { MinimapSnapshot, MosqueWorldEngine, SplatLoadStatus } from './mosque/engine';
 
+export interface PanoramaItem {
+  id: string;
+  index: number;
+  titleBm: string;
+  titleEn: string;
+  source: string;
+  thumb: string;
+  baseUrl: string;
+}
+
 const SESSION_KEY = 'masjid-1000-doa-sp-v1';
 
 function loadSessionState(): { avatar: AvatarConfig; lang: Language } {
@@ -72,12 +82,27 @@ export default function App() {
   }));
   const [stairPatchEnabled, setStairPatchEnabled] = useState(true);
 
-  // Camera, Tour, Hotspots
-  const [cameraMode, setCameraMode] = useState<CameraMode>('first');
+  // Camera, Tour & Hotspots
+  const [cameraMode, setCameraMode] = useState<CameraMode>('third');
   const [tourActive, setTourActive] = useState(false);
   const [tourPlaying, setTourPlaying] = useState(true);
   const [tourIndex, setTourIndex] = useState(0);
   const [activeHotspot, setActiveHotspot] = useState<HotspotDef | null>(null);
+  const [panoList, setPanoList] = useState<PanoramaItem[]>([]);
+  const [panoIndex, setPanoIndex] = useState(0);
+
+  useEffect(() => {
+    let alive = true;
+    fetch('/panoramas/manifest.json')
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data: PanoramaItem[]) => {
+        if (alive && Array.isArray(data)) setPanoList(data);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const canvasMountRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<MosqueWorldEngine | null>(null);
@@ -129,6 +154,12 @@ export default function App() {
   }, [cameraMode]);
 
   useEffect(() => {
+    if (cameraMode === 'photo360' && panoList[panoIndex]) {
+      void engineRef.current?.loadPanoramaAngle(panoList[panoIndex].baseUrl);
+    }
+  }, [cameraMode, panoIndex, panoList]);
+
+  useEffect(() => {
     engineRef.current?.updateSplatTransform(splatTransform);
   }, [splatTransform]);
 
@@ -154,8 +185,8 @@ export default function App() {
     if (cleanName !== avatarRef.current.name) {
       setAvatar((prev) => ({ ...prev, name: cleanName }));
     }
-    setCameraMode('first');
-    engineRef.current?.setCameraMode('first');
+    setCameraMode('third');
+    engineRef.current?.setCameraMode('third');
     setInWorld(true);
     setHasEnteredBefore(true);
     engineRef.current?.setInWorld(true);
@@ -253,6 +284,9 @@ export default function App() {
           onToggleFirstThird={handleToggleFirstThird}
           onToggle360={handleToggle360}
           onCaptureSnapshot={handleCaptureSnapshot}
+          panoList={panoList}
+          panoIndex={panoIndex}
+          onSelectPano={setPanoIndex}
           onTriggerEmote={handleTriggerEmote}
           onJoystickMove={handleJoystickMove}
           getMinimapSnapshot={getMinimapSnapshot}
@@ -264,11 +298,7 @@ export default function App() {
             setTourPlaying(true);
             setTourActive(true);
           }}
-          onCloseTour={() => {
-            setTourActive(false);
-            setCameraMode('first');
-            engineRef.current?.setCameraMode('first');
-          }}
+          onCloseTour={() => setTourActive(false)}
           onToggleTourPlay={() => setTourPlaying((p) => !p)}
           onSelectTourStop={(idx) => setTourIndex(idx)}
           activeHotspot={activeHotspot}

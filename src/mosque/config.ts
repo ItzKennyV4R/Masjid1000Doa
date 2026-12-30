@@ -16,8 +16,8 @@ export type Gender = 'male' | 'female'; // 'male' = Boy, 'female' = Girl
 export type FabricType = 'cotton' | 'silk';
 export type IndoorFootwear = 'barefoot' | 'socks';
 
-export type MaleOutfitId = 'baju_melayu' | 'thobe' | 'kurta' | 'shirt_trousers';
-export type FemaleOutfitId = 'baju_kurung' | 'telekung' | 'abaya' | 'tunic_skirt';
+export type MaleOutfitId = 'baju_melayu' | 'thobe' | 'casual_m' | 'kurta' | 'shirt_trousers';
+export type FemaleOutfitId = 'baju_kurung' | 'abaya' | 'casual_f' | 'telekung' | 'tunic_skirt';
 export type OutfitId = MaleOutfitId | FemaleOutfitId;
 
 export type HeadwearId =
@@ -57,8 +57,8 @@ export interface SplatTransformConfig {
 }
 
 /**
- * 3D Gaussian Splatting interior model (compressed SPZ from 3D Vista/VIDEO3_1.PLY,
- * 236.5 MB -> 17.2 MB for fast web & Cloudflare Workers Static Assets delivery).
+ * 3D Gaussian Splatting interior model (upgraded SH3 15-bit SPZ v3 from 3D Vista/VIDEO3_1.PLY,
+ * 236.5 MB -> 18.86 MB for fast web & Cloudflare Workers Static Assets delivery).
  */
 export const MOSQUE_PLY_URL: string | null = '/models/VIDEO3_1.spz';
 
@@ -90,8 +90,8 @@ export const SPLAT_HALL_BOUNDS = {
  * boy.glb, girl.glb, and mosque.glb directly from the app UI.
  */
 export const MOSQUE_GLB_URL: string | null = null;
-export const BOY_GLB_URL: string | null = '/boy.glb';
-export const GIRL_GLB_URL: string | null = null;
+export const BOY_GLB_URL: string | null = '/models/Avatar_Male.glb';
+export const GIRL_GLB_URL: string | null = '/models/Avatar_Female.glb';
 
 /**
  * Walkable prayer hall & entrance courtyard bounds (meters).
@@ -131,8 +131,12 @@ export interface AvatarConfig {
   fabric: FabricType;
   primaryColor: string;
   secondaryColor: string;
+  outerColor: string;
+  bottomColor: string;
+  sampinColor: string;
   headwearColor: string;
   indoorFootwear: IndoorFootwear;
+  showShoes: boolean;
 }
 
 export const SKIN_SWATCHES = [
@@ -175,53 +179,94 @@ export interface OutfitOptionDef {
   defaultFabric: FabricType;
   defaultPrimary: string;
   defaultSecondary: string;
+  defaultOuter: string;
+  defaultBottom: string;
+  defaultSampin: string;
   defaultHeadwearColor: string;
   label: Record<Language, string>;
 }
 
-/** Full modest wardrobe for Boy & Girl */
+/** Full modest modular wardrobe for Boy & Girl (Nusantara, Timur Tengah, Kasual Moden) */
 export const OUTFIT_OPTIONS: OutfitOptionDef[] = [
-  // Boy outfits
+  // Male outfits
   {
     id: 'baju_melayu',
     gender: 'male',
     defaultHeadwear: 'songkok',
     defaultFabric: 'silk',
-    defaultPrimary: '#1d3557',
+    defaultPrimary: '#165a47',
     defaultSecondary: '#d4af37',
+    defaultOuter: '#546845',
+    defaultBottom: '#165a47',
+    defaultSampin: '#165a47',
     defaultHeadwearColor: '#16171b',
-    label: { bm: 'Baju Melayu & Songkok', en: 'Baju Melayu & Songkok' },
+    label: { bm: 'Nusantara (Baju Melayu)', en: 'Nusantara (Baju Melayu)' },
   },
   {
     id: 'thobe',
     gender: 'male',
-    defaultHeadwear: 'serban',
+    defaultHeadwear: 'ghutrah',
     defaultFabric: 'cotton',
     defaultPrimary: '#ece6d8',
     defaultSecondary: '#dcd4c4',
+    defaultOuter: '#546845',
+    defaultBottom: '#ece6d8',
+    defaultSampin: '#165a47',
     defaultHeadwearColor: '#ece6d8',
-    label: { bm: 'Jubah & Serban', en: 'Jubah & Serban' },
+    label: { bm: 'Timur Tengah (Thobe)', en: 'Middle East (Thobe)' },
   },
-  // Girl outfits
+  {
+    id: 'casual_m',
+    gender: 'male',
+    defaultHeadwear: 'none',
+    defaultFabric: 'cotton',
+    defaultPrimary: '#f2ede4',
+    defaultSecondary: '#bca88a',
+    defaultOuter: '#546845',
+    defaultBottom: '#bca88a',
+    defaultSampin: '#165a47',
+    defaultHeadwearColor: '#16171b',
+    label: { bm: 'Kasual Moden (Overshirt)', en: 'Modern Casual (Overshirt)' },
+  },
+  // Female outfits
   {
     id: 'baju_kurung',
     gender: 'female',
     defaultHeadwear: 'tudung_bawal',
     defaultFabric: 'silk',
-    defaultPrimary: '#165a47',
-    defaultSecondary: '#d4af37',
-    defaultHeadwearColor: '#dfd4be',
-    label: { bm: 'Baju Kurung & Tudung', en: 'Baju Kurung & Tudung' },
+    defaultPrimary: '#6ca8a0',
+    defaultSecondary: '#6ca8a0',
+    defaultOuter: '#a38561',
+    defaultBottom: '#6ca8a0',
+    defaultSampin: '#165a47',
+    defaultHeadwearColor: '#e6dcc8',
+    label: { bm: 'Nusantara (Baju Kurung)', en: 'Nusantara (Baju Kurung)' },
   },
   {
     id: 'abaya',
     gender: 'female',
     defaultHeadwear: 'hijab_shawl',
     defaultFabric: 'silk',
-    defaultPrimary: '#24272e',
-    defaultSecondary: '#24272e',
-    defaultHeadwearColor: '#b69c75',
-    label: { bm: 'Abaya & Hijab', en: 'Abaya & Hijab' },
+    defaultPrimary: '#202636',
+    defaultSecondary: '#202636',
+    defaultOuter: '#a38561',
+    defaultBottom: '#202636',
+    defaultSampin: '#165a47',
+    defaultHeadwearColor: '#9e8778',
+    label: { bm: 'Timur Tengah (Abaya)', en: 'Middle East (Abaya)' },
+  },
+  {
+    id: 'casual_f',
+    gender: 'female',
+    defaultHeadwear: 'hijab_shawl',
+    defaultFabric: 'cotton',
+    defaultPrimary: '#ebe3d5',
+    defaultSecondary: '#756152',
+    defaultOuter: '#a38561',
+    defaultBottom: '#756152',
+    defaultSampin: '#165a47',
+    defaultHeadwearColor: '#d9ccb8',
+    label: { bm: 'Kasual Moden (Kardigan)', en: 'Modern Casual (Cardigan)' },
   },
 ];
 
@@ -256,10 +301,14 @@ export const DEFAULT_AVATAR: AvatarConfig = {
   outfit: 'baju_melayu',
   headwear: 'songkok',
   fabric: 'silk',
-  primaryColor: '#1d3557',
+  primaryColor: '#165a47',
   secondaryColor: '#d4af37',
+  outerColor: '#546845',
+  bottomColor: '#165a47',
+  sampinColor: '#165a47',
   headwearColor: '#16171b',
   indoorFootwear: 'barefoot',
+  showShoes: false,
 };
 
 export function createRandomAvatar(currentName: string, keepGender?: Gender): AvatarConfig {
@@ -271,6 +320,7 @@ export function createRandomAvatar(currentName: string, keepGender?: Gender): Av
     picked.id === 'telekung'
       ? '#f4f1ea'
       : GARMENT_SWATCHES[Math.floor(Math.random() * GARMENT_SWATCHES.length)].hex;
+  const outer = GARMENT_SWATCHES[Math.floor(Math.random() * GARMENT_SWATCHES.length)].hex;
   const hw = picked.defaultHeadwear;
   const headwearColor = picked.defaultHeadwearColor;
 
@@ -285,8 +335,12 @@ export function createRandomAvatar(currentName: string, keepGender?: Gender): Av
     fabric: picked.defaultFabric,
     primaryColor: primary,
     secondaryColor: picked.defaultSecondary,
+    outerColor: outer,
+    bottomColor: picked.id === 'baju_melayu' || picked.id === 'baju_kurung' ? primary : picked.defaultBottom,
+    sampinColor: primary,
     headwearColor,
     indoorFootwear: 'barefoot',
+    showShoes: false,
   };
 }
 
@@ -300,14 +354,14 @@ export interface EmoteDef {
 
 /** 4 primary bar emotes + 4 additional prayer/posture emotes */
 export const EMOTES: EmoteDef[] = [
-  { id: 'wave', emoji: '👋', duration: 2.4, primary: true, label: { bm: 'Lambai', en: 'Wave' } },
-  { id: 'doa', emoji: '🤲', duration: 3.4, primary: true, label: { bm: 'Doa', en: 'Doa' } },
+  { id: 'salam', emoji: '🤲', duration: 2.8, primary: true, label: { bm: 'Salam (1)', en: 'Salam (1)' } },
+  { id: 'wave', emoji: '👋', duration: 2.4, primary: true, label: { bm: 'Lambai (2)', en: 'Wave (2)' } },
+  { id: 'doa', emoji: '🙏', duration: 3.4, primary: true, label: { bm: 'Doa', en: 'Doa' } },
   { id: 'sujud', emoji: '🙇', duration: 4.0, primary: true, label: { bm: 'Sujud', en: 'Sujud' } },
-  { id: 'clap', emoji: '👏', duration: 2.3, primary: true, label: { bm: 'Tepuk', en: 'Clap' } },
+  { id: 'clap', emoji: '👏', duration: 2.3, primary: false, label: { bm: 'Tepuk', en: 'Clap' } },
   { id: 'qiyam', emoji: '🧍', duration: 3.4, primary: false, label: { bm: 'Qiyam', en: 'Qiyam' } },
   { id: 'ruku', emoji: '🙇‍♂️', duration: 3.4, primary: false, label: { bm: 'Rukuk', en: 'Ruku' } },
   { id: 'sitting', emoji: '🧘', duration: 3.8, primary: false, label: { bm: 'Duduk', en: 'Sit' } },
-  { id: 'salam', emoji: '🕊️', duration: 3.2, primary: false, label: { bm: 'Salam', en: 'Salam' } },
 ];
 
 export interface TourStop {

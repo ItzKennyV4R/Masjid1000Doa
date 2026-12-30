@@ -1,0 +1,2177 @@
+[
+  {
+    "id": "p01",
+    "index": 1,
+    "titleBm": "Sudut 1",
+    "titleEn": "Angle 1",
+    "source": "IMG_20261130_085229_00_139",
+    "thumb": "/panoramas/thumbs/p01.jpg",
+    "baseUrl": "/panoramas/p01/",
+    "links": [
+      {
+        "targetId": "p03",
+        "targetIndex": 3,
+        "yawDeg": 0.22,
+        "pitchDeg": -11.52
+      },
+      {
+        "targetId": "p02",
+        "targetIndex": 2,
+        "yawDeg": 0.37,
+        "pitchDeg": -23.28
+      },
+      {
+        "targetId": "p06",
+        "targetIndex": 6,
+        "yawDeg": -29.95,
+        "pitchDeg": -10.93
+      },
+      {
+        "targetId": "p07",
+        "targetIndex": 7,
+        "yawDeg": -30.56,
+        "pitchDeg": 14.45
+      },
+      {
+        "targetId": "p15",
+        "targetIndex": 15,
+        "yawDeg": -55.99,
+        "pitchDeg": -15.32
+      },
+      {
+        "targetId": "p14",
+        "targetIndex": 14,
+        "yawDeg": -57.93,
+        "pitchDeg": 16.16
+      },
+      {
+        "targetId": "p17",
+        "targetIndex": 17,
+        "yawDeg": -90.63,
+        "pitchDeg": -17.67
+      },
+      {
+        "targetId": "p16",
+        "targetIndex": 16,
+        "yawDeg": -91.14,
+        "pitchDeg": 18.85
+      },
+      {
+        "targetId": "p40",
+        "targetIndex": 40,
+        "yawDeg": -122.37,
+        "pitchDeg": -14.54
+      },
+      {
+        "targetId": "p09",
+        "targetIndex": 9,
+        "yawDeg": 30.13,
+        "pitchDeg": -10.82
+      },
+      {
+        "targetId": "p10",
+        "targetIndex": 10,
+        "yawDeg": 32.16,
+        "pitchDeg": 15.06
+      },
+      {
+        "targetId": "p21",
+        "targetIndex": 21,
+        "yawDeg": 56.65,
+        "pitchDeg": -16.83
+      },
+      {
+        "targetId": "p20",
+        "targetIndex": 20,
+        "yawDeg": 57.46,
+        "pitchDeg": 15.37
+      },
+      {
+        "targetId": "p19",
+        "targetIndex": 19,
+        "yawDeg": 91.48,
+        "pitchDeg": -20.06
+      },
+      {
+        "targetId": "p18",
+        "targetIndex": 18,
+        "yawDeg": 91.55,
+        "pitchDeg": 17.91
+      },
+      {
+        "targetId": "p23",
+        "targetIndex": 23,
+        "yawDeg": 125.36,
+        "pitchDeg": -15.61
+      },
+      {
+        "targetId": "p24",
+        "targetIndex": 24,
+        "yawDeg": 143.79,
+        "pitchDeg": -11.1
+      },
+      {
+        "targetId": "p08",
+        "targetIndex": 8,
+        "yawDeg": -0.65,
+        "pitchDeg": 11.88
+      },
+      {
+        "targetId": "p04",
+        "targetIndex": 4,
+        "yawDeg": 0.03,
+        "pitchDeg": -6.97
+      }
+    ]
+  },
+  {
+    "id": "p02",
+    "index": 2,
+    "titleBm": "Sudut 2",
+    "titleEn": "Angle 2",
+    "source": "IMG_20261130_085507_00_140",
+    "thumb": "/panoramas/thumbs/p02.jpg",
+    "baseUrl": "/panoramas/p02/",
+    "links": [
+      {
+        "targetId": "p01",
+        "targetIndex": 1,
+        "yawDeg": 174.58,
+        "pitchDeg": -23.45
+      },
+      {
+        "targetId": "p03",
+        "targetIndex": 3,
+        "yawDeg": -11.12,
+        "pitchDeg": -19.64
+      },
+      {
+        "targetId": "p06",
+        "targetIndex": 6,
+        "yawDeg": -54.77,
+        "pitchDeg": -14.35
+      },
+      {
+        "targetId": "p07",
+        "targetIndex": 7,
+        "yawDeg": -54.43,
+        "pitchDeg": 14.2
+      },
+      {
+        "targetId": "p08",
+        "targetIndex": 8,
+        "yawDeg": -11.24,
+        "pitchDeg": 19.41
+      },
+      {
+        "targetId": "p09",
+        "targetIndex": 9,
+        "yawDeg": 37.27,
+        "pitchDeg": -15.33
+      },
+      {
+        "targetId": "p10",
+        "targetIndex": 10,
+        "yawDeg": 37.37,
+        "pitchDeg": 14.37
+      },
+      {
+        "targetId": "p21",
+        "targetIndex": 21,
+        "yawDeg": 81.15,
+        "pitchDeg": -21.06
+      },
+      {
+        "targetId": "p20",
+        "targetIndex": 20,
+        "yawDeg": 81.14,
+        "pitchDeg": 18.66
+      },
+      {
+        "targetId": "p15",
+        "targetIndex": 15,
+        "yawDeg": -99.21,
+        "pitchDeg": -18.76
+      },
+      {
+        "targetId": "p14",
+        "targetIndex": 14,
+        "yawDeg": -99.42,
+        "pitchDeg": 18.24
+      },
+      {
+        "targetId": "p17",
+        "targetIndex": 17,
+        "yawDeg": -132.87,
+        "pitchDeg": -16.21
+      },
+      {
+        "targetId": "p16",
+        "targetIndex": 16,
+        "yawDeg": -130.49,
+        "pitchDeg": 15.64
+      },
+      {
+        "targetId": "p23",
+        "targetIndex": 23,
+        "yawDeg": 137.09,
+        "pitchDeg": -11.57
+      },
+      {
+        "targetId": "p19",
+        "targetIndex": 19,
+        "yawDeg": 118.76,
+        "pitchDeg": -16.44
+      },
+      {
+        "targetId": "p18",
+        "targetIndex": 18,
+        "yawDeg": 115.58,
+        "pitchDeg": 15.74
+      },
+      {
+        "targetId": "p24",
+        "targetIndex": 24,
+        "yawDeg": 149.61,
+        "pitchDeg": -8.09
+      },
+      {
+        "targetId": "p40",
+        "targetIndex": 40,
+        "yawDeg": -150.91,
+        "pitchDeg": -11.14
+      }
+    ]
+  },
+  {
+    "id": "p03",
+    "index": 3,
+    "titleBm": "Sudut 3",
+    "titleEn": "Angle 3",
+    "source": "IMG_20261130_085705_00_141",
+    "thumb": "/panoramas/thumbs/p03.jpg",
+    "baseUrl": "/panoramas/p03/",
+    "links": [
+      {
+        "targetId": "p04",
+        "targetIndex": 4,
+        "yawDeg": -22.55,
+        "pitchDeg": -20.29
+      },
+      {
+        "targetId": "p02",
+        "targetIndex": 2,
+        "yawDeg": 152.22,
+        "pitchDeg": -25.1
+      },
+      {
+        "targetId": "p06",
+        "targetIndex": 6,
+        "yawDeg": -117.51,
+        "pitchDeg": -22.41
+      },
+      {
+        "targetId": "p07",
+        "targetIndex": 7,
+        "yawDeg": -117.78,
+        "pitchDeg": 19.44
+      },
+      {
+        "targetId": "p09",
+        "targetIndex": 9,
+        "yawDeg": 65.27,
+        "pitchDeg": -20.14
+      },
+      {
+        "targetId": "p10",
+        "targetIndex": 10,
+        "yawDeg": 66.85,
+        "pitchDeg": 17.47
+      },
+      {
+        "targetId": "p15",
+        "targetIndex": 15,
+        "yawDeg": -154.34,
+        "pitchDeg": -15.27
+      },
+      {
+        "targetId": "p14",
+        "targetIndex": 14,
+        "yawDeg": -153,
+        "pitchDeg": 15.74
+      },
+      {
+        "targetId": "p17",
+        "targetIndex": 17,
+        "yawDeg": -172.03,
+        "pitchDeg": -10.77
+      },
+      {
+        "targetId": "p16",
+        "targetIndex": 16,
+        "yawDeg": -170.04,
+        "pitchDeg": 11.4
+      },
+      {
+        "targetId": "p40",
+        "targetIndex": 40,
+        "yawDeg": 179.37,
+        "pitchDeg": -8.03
+      },
+      {
+        "targetId": "p01",
+        "targetIndex": 1,
+        "yawDeg": 153.07,
+        "pitchDeg": -11.64
+      },
+      {
+        "targetId": "p21",
+        "targetIndex": 21,
+        "yawDeg": 100.54,
+        "pitchDeg": -14.78
+      },
+      {
+        "targetId": "p20",
+        "targetIndex": 20,
+        "yawDeg": 99.28,
+        "pitchDeg": 14.58
+      },
+      {
+        "targetId": "p19",
+        "targetIndex": 19,
+        "yawDeg": 121.23,
+        "pitchDeg": -11.18
+      },
+      {
+        "targetId": "p18",
+        "targetIndex": 18,
+        "yawDeg": 117.83,
+        "pitchDeg": 10.84
+      },
+      {
+        "targetId": "p23",
+        "targetIndex": 23,
+        "yawDeg": 129.44,
+        "pitchDeg": -8.35
+      },
+      {
+        "targetId": "p24",
+        "targetIndex": 24,
+        "yawDeg": 135.1,
+        "pitchDeg": -6.48
+      }
+    ]
+  },
+  {
+    "id": "p04",
+    "index": 4,
+    "titleBm": "Sudut 4",
+    "titleEn": "Angle 4",
+    "source": "IMG_20261130_090036_00_142",
+    "thumb": "/panoramas/thumbs/p04.jpg",
+    "baseUrl": "/panoramas/p04/",
+    "links": [
+      {
+        "targetId": "p03",
+        "targetIndex": 3,
+        "yawDeg": 178.29,
+        "pitchDeg": -20.89
+      },
+      {
+        "targetId": "p05",
+        "targetIndex": 5,
+        "yawDeg": 136.25,
+        "pitchDeg": -3.11
+      },
+      {
+        "targetId": "p01",
+        "targetIndex": 1,
+        "yawDeg": 174.42,
+        "pitchDeg": -7.75
+      },
+      {
+        "targetId": "p15",
+        "targetIndex": 15,
+        "yawDeg": -151.42,
+        "pitchDeg": -10.72
+      },
+      {
+        "targetId": "p14",
+        "targetIndex": 14,
+        "yawDeg": -150.83,
+        "pitchDeg": 11.11
+      },
+      {
+        "targetId": "p17",
+        "targetIndex": 17,
+        "yawDeg": -161.11,
+        "pitchDeg": -7.72
+      },
+      {
+        "targetId": "p16",
+        "targetIndex": 16,
+        "yawDeg": -159.62,
+        "pitchDeg": 8.63
+      },
+      {
+        "targetId": "p40",
+        "targetIndex": 40,
+        "yawDeg": -165.75,
+        "pitchDeg": -6.23
+      }
+    ]
+  },
+  {
+    "id": "p05",
+    "index": 5,
+    "titleBm": "Sudut 5",
+    "titleEn": "Angle 5",
+    "source": "IMG_20261130_090244_00_143",
+    "thumb": "/panoramas/thumbs/p05.jpg",
+    "baseUrl": "/panoramas/p05/",
+    "links": [
+      {
+        "targetId": "p04",
+        "targetIndex": 4,
+        "yawDeg": 135.97,
+        "pitchDeg": -28.31
+      },
+      {
+        "targetId": "p02",
+        "targetIndex": 2,
+        "yawDeg": 12.85,
+        "pitchDeg": -19.81
+      },
+      {
+        "targetId": "p01",
+        "targetIndex": 1,
+        "yawDeg": 8.73,
+        "pitchDeg": -11.42
+      },
+      {
+        "targetId": "p06",
+        "targetIndex": 6,
+        "yawDeg": 72.31,
+        "pitchDeg": -19.2
+      },
+      {
+        "targetId": "p07",
+        "targetIndex": 7,
+        "yawDeg": 74.58,
+        "pitchDeg": 12.13
+      },
+      {
+        "targetId": "p15",
+        "targetIndex": 15,
+        "yawDeg": 49.92,
+        "pitchDeg": -15.13
+      },
+      {
+        "targetId": "p14",
+        "targetIndex": 14,
+        "yawDeg": 50.59,
+        "pitchDeg": 9.98
+      },
+      {
+        "targetId": "p17",
+        "targetIndex": 17,
+        "yawDeg": 36.37,
+        "pitchDeg": -9.82
+      },
+      {
+        "targetId": "p16",
+        "targetIndex": 16,
+        "yawDeg": 37.65,
+        "pitchDeg": 7.59
+      },
+      {
+        "targetId": "p40",
+        "targetIndex": 40,
+        "yawDeg": 29.03,
+        "pitchDeg": -8.34
+      },
+      {
+        "targetId": "p19",
+        "targetIndex": 19,
+        "yawDeg": -18.97,
+        "pitchDeg": -11.44
+      },
+      {
+        "targetId": "p18",
+        "targetIndex": 18,
+        "yawDeg": -22.39,
+        "pitchDeg": 8.05
+      },
+      {
+        "targetId": "p23",
+        "targetIndex": 23,
+        "yawDeg": -14.4,
+        "pitchDeg": -8.49
+      },
+      {
+        "targetId": "p24",
+        "targetIndex": 24,
+        "yawDeg": -8.98,
+        "pitchDeg": -5.91
+      }
+    ]
+  },
+  {
+    "id": "p06",
+    "index": 6,
+    "titleBm": "Sudut 6",
+    "titleEn": "Angle 6",
+    "source": "IMG_20261130_090512_00_144",
+    "thumb": "/panoramas/thumbs/p06.jpg",
+    "baseUrl": "/panoramas/p06/",
+    "links": [
+      {
+        "targetId": "p03",
+        "targetIndex": 3,
+        "yawDeg": 120.76,
+        "pitchDeg": -26.53
+      },
+      {
+        "targetId": "p15",
+        "targetIndex": 15,
+        "yawDeg": -139.07,
+        "pitchDeg": -21.2
+      },
+      {
+        "targetId": "p02",
+        "targetIndex": 2,
+        "yawDeg": 166.83,
+        "pitchDeg": -17.41
+      },
+      {
+        "targetId": "p07",
+        "targetIndex": 7,
+        "yawDeg": -64.18,
+        "pitchDeg": 52.52
+      },
+      {
+        "targetId": "p14",
+        "targetIndex": 14,
+        "yawDeg": -123.75,
+        "pitchDeg": 23.9
+      },
+      {
+        "targetId": "p17",
+        "targetIndex": 17,
+        "yawDeg": -139.08,
+        "pitchDeg": -10.63
+      },
+      {
+        "targetId": "p01",
+        "targetIndex": 1,
+        "yawDeg": -171.51,
+        "pitchDeg": -10.4
+      },
+      {
+        "targetId": "p09",
+        "targetIndex": 9,
+        "yawDeg": 126.75,
+        "pitchDeg": -10.82
+      },
+      {
+        "targetId": "p10",
+        "targetIndex": 10,
+        "yawDeg": 127,
+        "pitchDeg": 10.64
+      },
+      {
+        "targetId": "p21",
+        "targetIndex": 21,
+        "yawDeg": 149,
+        "pitchDeg": -10.15
+      },
+      {
+        "targetId": "p20",
+        "targetIndex": 20,
+        "yawDeg": 148.34,
+        "pitchDeg": 9.94
+      },
+      {
+        "targetId": "p19",
+        "targetIndex": 19,
+        "yawDeg": 167.22,
+        "pitchDeg": -8.77
+      },
+      {
+        "targetId": "p18",
+        "targetIndex": 18,
+        "yawDeg": 165.22,
+        "pitchDeg": 8.48
+      },
+      {
+        "targetId": "p23",
+        "targetIndex": 23,
+        "yawDeg": 177.24,
+        "pitchDeg": -6.56
+      },
+      {
+        "targetId": "p24",
+        "targetIndex": 24,
+        "yawDeg": -175.67,
+        "pitchDeg": -5.66
+      }
+    ]
+  },
+  {
+    "id": "p07",
+    "index": 7,
+    "titleBm": "Sudut 7",
+    "titleEn": "Angle 7",
+    "source": "IMG_20261130_090552_00_145",
+    "thumb": "/panoramas/thumbs/p07.jpg",
+    "baseUrl": "/panoramas/p07/",
+    "links": [
+      {
+        "targetId": "p01",
+        "targetIndex": 1,
+        "yawDeg": 179.31,
+        "pitchDeg": -21.43
+      }
+    ]
+  },
+  {
+    "id": "p08",
+    "index": 8,
+    "titleBm": "Sudut 8",
+    "titleEn": "Angle 8",
+    "source": "IMG_20261130_090713_00_146",
+    "thumb": "/panoramas/thumbs/p08.jpg",
+    "baseUrl": "/panoramas/p08/",
+    "links": [
+      {
+        "targetId": "p01",
+        "targetIndex": 1,
+        "yawDeg": -172.38,
+        "pitchDeg": -23.34
+      }
+    ]
+  },
+  {
+    "id": "p09",
+    "index": 9,
+    "titleBm": "Sudut 9",
+    "titleEn": "Angle 9",
+    "source": "IMG_20261130_090908_00_147",
+    "thumb": "/panoramas/thumbs/p09.jpg",
+    "baseUrl": "/panoramas/p09/",
+    "links": [
+      {
+        "targetId": "p03",
+        "targetIndex": 3,
+        "yawDeg": 157.96,
+        "pitchDeg": -17.3
+      },
+      {
+        "targetId": "p08",
+        "targetIndex": 8,
+        "yawDeg": 169.21,
+        "pitchDeg": 27.71
+      },
+      {
+        "targetId": "p06",
+        "targetIndex": 6,
+        "yawDeg": 150.02,
+        "pitchDeg": -11.02
+      },
+      {
+        "targetId": "p07",
+        "targetIndex": 7,
+        "yawDeg": 150.23,
+        "pitchDeg": 10.62
+      },
+      {
+        "targetId": "p15",
+        "targetIndex": 15,
+        "yawDeg": 128.59,
+        "pitchDeg": -10.6
+      },
+      {
+        "targetId": "p14",
+        "targetIndex": 14,
+        "yawDeg": 129.26,
+        "pitchDeg": 9.86
+      },
+      {
+        "targetId": "p17",
+        "targetIndex": 17,
+        "yawDeg": 113.44,
+        "pitchDeg": -8.75
+      },
+      {
+        "targetId": "p16",
+        "targetIndex": 16,
+        "yawDeg": 114.34,
+        "pitchDeg": 8.49
+      },
+      {
+        "targetId": "p02",
+        "targetIndex": 2,
+        "yawDeg": 113.24,
+        "pitchDeg": -16.85
+      },
+      {
+        "targetId": "p01",
+        "targetIndex": 1,
+        "yawDeg": 92.12,
+        "pitchDeg": -10.28
+      },
+      {
+        "targetId": "p21",
+        "targetIndex": 21,
+        "yawDeg": 58.44,
+        "pitchDeg": -22.57
+      },
+      {
+        "targetId": "p20",
+        "targetIndex": 20,
+        "yawDeg": 44.41,
+        "pitchDeg": 15.87
+      },
+      {
+        "targetId": "p19",
+        "targetIndex": 19,
+        "yawDeg": 59.96,
+        "pitchDeg": -11.35
+      },
+      {
+        "targetId": "p10",
+        "targetIndex": 10,
+        "yawDeg": -133.69,
+        "pitchDeg": 53.69
+      },
+      {
+        "targetId": "p40",
+        "targetIndex": 40,
+        "yawDeg": 103.32,
+        "pitchDeg": -7.2
+      }
+    ]
+  },
+  {
+    "id": "p10",
+    "index": 10,
+    "titleBm": "Sudut 10",
+    "titleEn": "Angle 10",
+    "source": "IMG_20261130_090941_00_148",
+    "thumb": "/panoramas/thumbs/p10.jpg",
+    "baseUrl": "/panoramas/p10/",
+    "links": [
+      {
+        "targetId": "p15",
+        "targetIndex": 15,
+        "yawDeg": -8.74,
+        "pitchDeg": -83.53
+      },
+      {
+        "targetId": "p17",
+        "targetIndex": 17,
+        "yawDeg": -9.16,
+        "pitchDeg": -78.84
+      },
+      {
+        "targetId": "p40",
+        "targetIndex": 40,
+        "yawDeg": -13.22,
+        "pitchDeg": -81.4
+      },
+      {
+        "targetId": "p01",
+        "targetIndex": 1,
+        "yawDeg": 154.96,
+        "pitchDeg": -20.81
+      }
+    ]
+  },
+  {
+    "id": "p11",
+    "index": 11,
+    "titleBm": "Sudut 11",
+    "titleEn": "Angle 11",
+    "source": "IMG_20261130_091013_00_149",
+    "thumb": "/panoramas/thumbs/p11.jpg",
+    "baseUrl": "/panoramas/p11/",
+    "links": [
+      {
+        "targetId": "p01",
+        "targetIndex": 1,
+        "yawDeg": -4.94,
+        "pitchDeg": -23.75
+      }
+    ]
+  },
+  {
+    "id": "p12",
+    "index": 12,
+    "titleBm": "Sudut 12",
+    "titleEn": "Angle 12",
+    "source": "IMG_20261130_091052_00_150",
+    "thumb": "/panoramas/thumbs/p12.jpg",
+    "baseUrl": "/panoramas/p12/",
+    "links": []
+  },
+  {
+    "id": "p13",
+    "index": 13,
+    "titleBm": "Sudut 13",
+    "titleEn": "Angle 13",
+    "source": "IMG_20261130_091154_00_151",
+    "thumb": "/panoramas/thumbs/p13.jpg",
+    "baseUrl": "/panoramas/p13/",
+    "links": []
+  },
+  {
+    "id": "p14",
+    "index": 14,
+    "titleBm": "Sudut 14",
+    "titleEn": "Angle 14",
+    "source": "IMG_20261130_091235_00_152",
+    "thumb": "/panoramas/thumbs/p14.jpg",
+    "baseUrl": "/panoramas/p14/",
+    "links": [
+      {
+        "targetId": "p15",
+        "targetIndex": 15,
+        "yawDeg": 1.07,
+        "pitchDeg": -80.97
+      },
+      {
+        "targetId": "p17",
+        "targetIndex": 17,
+        "yawDeg": -4.68,
+        "pitchDeg": -85.24
+      },
+      {
+        "targetId": "p01",
+        "targetIndex": 1,
+        "yawDeg": 37.64,
+        "pitchDeg": -30.36
+      }
+    ]
+  },
+  {
+    "id": "p15",
+    "index": 15,
+    "titleBm": "Sudut 15",
+    "titleEn": "Angle 15",
+    "source": "IMG_20261130_091321_00_153",
+    "thumb": "/panoramas/thumbs/p15.jpg",
+    "baseUrl": "/panoramas/p15/",
+    "links": [
+      {
+        "targetId": "p06",
+        "targetIndex": 6,
+        "yawDeg": -87.62,
+        "pitchDeg": -20.21
+      },
+      {
+        "targetId": "p02",
+        "targetIndex": 2,
+        "yawDeg": -0.67,
+        "pitchDeg": -19.49
+      },
+      {
+        "targetId": "p17",
+        "targetIndex": 17,
+        "yawDeg": 93.6,
+        "pitchDeg": -23.45
+      },
+      {
+        "targetId": "p01",
+        "targetIndex": 1,
+        "yawDeg": 39.23,
+        "pitchDeg": -15.72
+      },
+      {
+        "targetId": "p14",
+        "targetIndex": 14,
+        "yawDeg": -175.05,
+        "pitchDeg": 59.8
+      },
+      {
+        "targetId": "p07",
+        "targetIndex": 7,
+        "yawDeg": -84.75,
+        "pitchDeg": 18.44
+      },
+      {
+        "targetId": "p03",
+        "targetIndex": 3,
+        "yawDeg": -48.97,
+        "pitchDeg": -15.43
+      },
+      {
+        "targetId": "p08",
+        "targetIndex": 8,
+        "yawDeg": -50.36,
+        "pitchDeg": 15.07
+      },
+      {
+        "targetId": "p09",
+        "targetIndex": 9,
+        "yawDeg": -24.31,
+        "pitchDeg": -10.11
+      },
+      {
+        "targetId": "p10",
+        "targetIndex": 10,
+        "yawDeg": -27.21,
+        "pitchDeg": 9.54
+      },
+      {
+        "targetId": "p21",
+        "targetIndex": 21,
+        "yawDeg": 0.01,
+        "pitchDeg": -10.42
+      },
+      {
+        "targetId": "p20",
+        "targetIndex": 20,
+        "yawDeg": -0.06,
+        "pitchDeg": 10.38
+      },
+      {
+        "targetId": "p19",
+        "targetIndex": 19,
+        "yawDeg": 22.41,
+        "pitchDeg": -9.88
+      },
+      {
+        "targetId": "p18",
+        "targetIndex": 18,
+        "yawDeg": 21.05,
+        "pitchDeg": 9.95
+      },
+      {
+        "targetId": "p23",
+        "targetIndex": 23,
+        "yawDeg": 38.08,
+        "pitchDeg": -8.51
+      },
+      {
+        "targetId": "p40",
+        "targetIndex": 40,
+        "yawDeg": 94.1,
+        "pitchDeg": -13.32
+      },
+      {
+        "targetId": "p16",
+        "targetIndex": 16,
+        "yawDeg": 108.72,
+        "pitchDeg": 26.5
+      }
+    ]
+  },
+  {
+    "id": "p16",
+    "index": 16,
+    "titleBm": "Sudut 16",
+    "titleEn": "Angle 16",
+    "source": "IMG_20261130_091406_00_154",
+    "thumb": "/panoramas/thumbs/p16.jpg",
+    "baseUrl": "/panoramas/p16/",
+    "links": [
+      {
+        "targetId": "p01",
+        "targetIndex": 1,
+        "yawDeg": 0.1,
+        "pitchDeg": -37.35
+      }
+    ]
+  },
+  {
+    "id": "p17",
+    "index": 17,
+    "titleBm": "Sudut 17",
+    "titleEn": "Angle 17",
+    "source": "IMG_20261130_091456_00_155",
+    "thumb": "/panoramas/thumbs/p17.jpg",
+    "baseUrl": "/panoramas/p17/",
+    "links": [
+      {
+        "targetId": "p01",
+        "targetIndex": 1,
+        "yawDeg": -2.25,
+        "pitchDeg": -19.41
+      },
+      {
+        "targetId": "p15",
+        "targetIndex": 15,
+        "yawDeg": -92.84,
+        "pitchDeg": -24.4
+      },
+      {
+        "targetId": "p40",
+        "targetIndex": 40,
+        "yawDeg": 91.3,
+        "pitchDeg": -24.89
+      },
+      {
+        "targetId": "p27",
+        "targetIndex": 27,
+        "yawDeg": 90.61,
+        "pitchDeg": -11.76
+      },
+      {
+        "targetId": "p16",
+        "targetIndex": 16,
+        "yawDeg": 179.27,
+        "pitchDeg": 60.6
+      },
+      {
+        "targetId": "p14",
+        "targetIndex": 14,
+        "yawDeg": -107.93,
+        "pitchDeg": 27.74
+      },
+      {
+        "targetId": "p06",
+        "targetIndex": 6,
+        "yawDeg": -88.38,
+        "pitchDeg": -12.41
+      },
+      {
+        "targetId": "p07",
+        "targetIndex": 7,
+        "yawDeg": -89.04,
+        "pitchDeg": 11.66
+      },
+      {
+        "targetId": "p03",
+        "targetIndex": 3,
+        "yawDeg": -63.12,
+        "pitchDeg": -11.5
+      },
+      {
+        "targetId": "p08",
+        "targetIndex": 8,
+        "yawDeg": -65.58,
+        "pitchDeg": 10.55
+      },
+      {
+        "targetId": "p09",
+        "targetIndex": 9,
+        "yawDeg": -42.82,
+        "pitchDeg": -8.05
+      },
+      {
+        "targetId": "p10",
+        "targetIndex": 10,
+        "yawDeg": -43.26,
+        "pitchDeg": 8.27
+      },
+      {
+        "targetId": "p21",
+        "targetIndex": 21,
+        "yawDeg": -22.28,
+        "pitchDeg": -10.08
+      },
+      {
+        "targetId": "p20",
+        "targetIndex": 20,
+        "yawDeg": -22.21,
+        "pitchDeg": 9.69
+      },
+      {
+        "targetId": "p19",
+        "targetIndex": 19,
+        "yawDeg": -1.12,
+        "pitchDeg": -10.31
+      },
+      {
+        "targetId": "p18",
+        "targetIndex": 18,
+        "yawDeg": -0.92,
+        "pitchDeg": 10.3
+      },
+      {
+        "targetId": "p23",
+        "targetIndex": 23,
+        "yawDeg": 17.85,
+        "pitchDeg": -9.73
+      }
+    ]
+  },
+  {
+    "id": "p18",
+    "index": 18,
+    "titleBm": "Sudut 18",
+    "titleEn": "Angle 18",
+    "source": "IMG_20261130_091559_00_156",
+    "thumb": "/panoramas/thumbs/p18.jpg",
+    "baseUrl": "/panoramas/p18/",
+    "links": [
+      {
+        "targetId": "p01",
+        "targetIndex": 1,
+        "yawDeg": -0.84,
+        "pitchDeg": -37.04
+      }
+    ]
+  },
+  {
+    "id": "p19",
+    "index": 19,
+    "titleBm": "Sudut 19",
+    "titleEn": "Angle 19",
+    "source": "IMG_20261130_091638_00_157",
+    "thumb": "/panoramas/thumbs/p19.jpg",
+    "baseUrl": "/panoramas/p19/",
+    "links": [
+      {
+        "targetId": "p18",
+        "targetIndex": 18,
+        "yawDeg": 174.05,
+        "pitchDeg": 57.62
+      },
+      {
+        "targetId": "p23",
+        "targetIndex": 23,
+        "yawDeg": -96.09,
+        "pitchDeg": -26.06
+      },
+      {
+        "targetId": "p24",
+        "targetIndex": 24,
+        "yawDeg": -90.75,
+        "pitchDeg": -11.65
+      },
+      {
+        "targetId": "p01",
+        "targetIndex": 1,
+        "yawDeg": -2.26,
+        "pitchDeg": -19.83
+      },
+      {
+        "targetId": "p40",
+        "targetIndex": 40,
+        "yawDeg": -22.89,
+        "pitchDeg": -10.6
+      },
+      {
+        "targetId": "p17",
+        "targetIndex": 17,
+        "yawDeg": -3.62,
+        "pitchDeg": -10.9
+      },
+      {
+        "targetId": "p16",
+        "targetIndex": 16,
+        "yawDeg": -3.31,
+        "pitchDeg": 10.57
+      },
+      {
+        "targetId": "p15",
+        "targetIndex": 15,
+        "yawDeg": 16.44,
+        "pitchDeg": -10.15
+      },
+      {
+        "targetId": "p14",
+        "targetIndex": 14,
+        "yawDeg": 16.03,
+        "pitchDeg": 9.86
+      },
+      {
+        "targetId": "p06",
+        "targetIndex": 6,
+        "yawDeg": 38.59,
+        "pitchDeg": -8.74
+      },
+      {
+        "targetId": "p07",
+        "targetIndex": 7,
+        "yawDeg": 38.56,
+        "pitchDeg": 8.3
+      },
+      {
+        "targetId": "p03",
+        "targetIndex": 3,
+        "yawDeg": 56.47,
+        "pitchDeg": -10.21
+      },
+      {
+        "targetId": "p08",
+        "targetIndex": 8,
+        "yawDeg": 59.36,
+        "pitchDeg": 10.34
+      },
+      {
+        "targetId": "p09",
+        "targetIndex": 9,
+        "yawDeg": 82.92,
+        "pitchDeg": -12.78
+      },
+      {
+        "targetId": "p10",
+        "targetIndex": 10,
+        "yawDeg": 83.13,
+        "pitchDeg": 11.47
+      },
+      {
+        "targetId": "p21",
+        "targetIndex": 21,
+        "yawDeg": 96.68,
+        "pitchDeg": -24.35
+      },
+      {
+        "targetId": "p20",
+        "targetIndex": 20,
+        "yawDeg": 103.01,
+        "pitchDeg": 25.65
+      }
+    ]
+  },
+  {
+    "id": "p20",
+    "index": 20,
+    "titleBm": "Sudut 20",
+    "titleEn": "Angle 20",
+    "source": "IMG_20261130_091711_00_158",
+    "thumb": "/panoramas/thumbs/p20.jpg",
+    "baseUrl": "/panoramas/p20/",
+    "links": [
+      {
+        "targetId": "p01",
+        "targetIndex": 1,
+        "yawDeg": -44.54,
+        "pitchDeg": -29.32
+      }
+    ]
+  },
+  {
+    "id": "p21",
+    "index": 21,
+    "titleBm": "Sudut 21",
+    "titleEn": "Angle 21",
+    "source": "IMG_20261130_091740_00_159",
+    "thumb": "/panoramas/thumbs/p21.jpg",
+    "baseUrl": "/panoramas/p21/",
+    "links": [
+      {
+        "targetId": "p09",
+        "targetIndex": 9,
+        "yawDeg": -21.41,
+        "pitchDeg": -22.18
+      },
+      {
+        "targetId": "p10",
+        "targetIndex": 10,
+        "yawDeg": -20.39,
+        "pitchDeg": 19.44
+      },
+      {
+        "targetId": "p03",
+        "targetIndex": 3,
+        "yawDeg": -61.28,
+        "pitchDeg": -13.99
+      },
+      {
+        "targetId": "p08",
+        "targetIndex": 8,
+        "yawDeg": -57.06,
+        "pitchDeg": 14.78
+      },
+      {
+        "targetId": "p06",
+        "targetIndex": 6,
+        "yawDeg": -81.56,
+        "pitchDeg": -9.55
+      },
+      {
+        "targetId": "p07",
+        "targetIndex": 7,
+        "yawDeg": -85.14,
+        "pitchDeg": 9.81
+      },
+      {
+        "targetId": "p15",
+        "targetIndex": 15,
+        "yawDeg": -106.27,
+        "pitchDeg": -10.43
+      },
+      {
+        "targetId": "p14",
+        "targetIndex": 14,
+        "yawDeg": -106.27,
+        "pitchDeg": 10.7
+      },
+      {
+        "targetId": "p17",
+        "targetIndex": 17,
+        "yawDeg": -126.02,
+        "pitchDeg": -9.86
+      },
+      {
+        "targetId": "p16",
+        "targetIndex": 16,
+        "yawDeg": -125.36,
+        "pitchDeg": 9.84
+      },
+      {
+        "targetId": "p40",
+        "targetIndex": 40,
+        "yawDeg": -140.62,
+        "pitchDeg": -8.51
+      },
+      {
+        "targetId": "p02",
+        "targetIndex": 2,
+        "yawDeg": -99.97,
+        "pitchDeg": -19.34
+      },
+      {
+        "targetId": "p01",
+        "targetIndex": 1,
+        "yawDeg": -144.17,
+        "pitchDeg": -15.05
+      },
+      {
+        "targetId": "p20",
+        "targetIndex": 20,
+        "yawDeg": 76.47,
+        "pitchDeg": 59.59
+      },
+      {
+        "targetId": "p19",
+        "targetIndex": 19,
+        "yawDeg": 161.46,
+        "pitchDeg": -22.66
+      },
+      {
+        "targetId": "p18",
+        "targetIndex": 18,
+        "yawDeg": 149.04,
+        "pitchDeg": 25.45
+      },
+      {
+        "targetId": "p23",
+        "targetIndex": 23,
+        "yawDeg": 163.57,
+        "pitchDeg": -12.55
+      }
+    ]
+  },
+  {
+    "id": "p22",
+    "index": 22,
+    "titleBm": "Sudut 22",
+    "titleEn": "Angle 22",
+    "source": "IMG_20261130_091838_00_160",
+    "thumb": "/panoramas/thumbs/p22.jpg",
+    "baseUrl": "/panoramas/p22/",
+    "links": []
+  },
+  {
+    "id": "p23",
+    "index": 23,
+    "titleBm": "Sudut 23",
+    "titleEn": "Angle 23",
+    "source": "IMG_20261130_092020_00_161",
+    "thumb": "/panoramas/thumbs/p23.jpg",
+    "baseUrl": "/panoramas/p23/",
+    "links": [
+      {
+        "targetId": "p24",
+        "targetIndex": 24,
+        "yawDeg": -91.18,
+        "pitchDeg": -22.14
+      },
+      {
+        "targetId": "p19",
+        "targetIndex": 19,
+        "yawDeg": 95.97,
+        "pitchDeg": -24.23
+      },
+      {
+        "targetId": "p18",
+        "targetIndex": 18,
+        "yawDeg": 107.16,
+        "pitchDeg": 24.19
+      },
+      {
+        "targetId": "p01",
+        "targetIndex": 1,
+        "yawDeg": 37.88,
+        "pitchDeg": -16.27
+      },
+      {
+        "targetId": "p40",
+        "targetIndex": 40,
+        "yawDeg": -2.9,
+        "pitchDeg": -10.72
+      },
+      {
+        "targetId": "p17",
+        "targetIndex": 17,
+        "yawDeg": 17.3,
+        "pitchDeg": -10.61
+      },
+      {
+        "targetId": "p15",
+        "targetIndex": 15,
+        "yawDeg": 33.32,
+        "pitchDeg": -9.22
+      },
+      {
+        "targetId": "p14",
+        "targetIndex": 14,
+        "yawDeg": 32.66,
+        "pitchDeg": 8.7
+      },
+      {
+        "targetId": "p06",
+        "targetIndex": 6,
+        "yawDeg": 49.82,
+        "pitchDeg": -7.46
+      },
+      {
+        "targetId": "p07",
+        "targetIndex": 7,
+        "yawDeg": 49.03,
+        "pitchDeg": 6.58
+      },
+      {
+        "targetId": "p03",
+        "targetIndex": 3,
+        "yawDeg": 67.09,
+        "pitchDeg": -7.87
+      },
+      {
+        "targetId": "p08",
+        "targetIndex": 8,
+        "yawDeg": 67.81,
+        "pitchDeg": 7.89
+      },
+      {
+        "targetId": "p09",
+        "targetIndex": 9,
+        "yawDeg": 85.73,
+        "pitchDeg": -8.54
+      },
+      {
+        "targetId": "p10",
+        "targetIndex": 10,
+        "yawDeg": 86.01,
+        "pitchDeg": 8.23
+      },
+      {
+        "targetId": "p21",
+        "targetIndex": 21,
+        "yawDeg": 91.79,
+        "pitchDeg": -13.15
+      },
+      {
+        "targetId": "p20",
+        "targetIndex": 20,
+        "yawDeg": 97.32,
+        "pitchDeg": 13.93
+      }
+    ]
+  },
+  {
+    "id": "p24",
+    "index": 24,
+    "titleBm": "Sudut 24",
+    "titleEn": "Angle 24",
+    "source": "IMG_20261130_092131_00_162",
+    "thumb": "/panoramas/thumbs/p24.jpg",
+    "baseUrl": "/panoramas/p24/",
+    "links": [
+      {
+        "targetId": "p23",
+        "targetIndex": 23,
+        "yawDeg": 72.45,
+        "pitchDeg": -21.73
+      },
+      {
+        "targetId": "p25",
+        "targetIndex": 25,
+        "yawDeg": -4.66,
+        "pitchDeg": -19.68
+      },
+      {
+        "targetId": "p30",
+        "targetIndex": 30,
+        "yawDeg": -39.95,
+        "pitchDeg": 3.14
+      }
+    ]
+  },
+  {
+    "id": "p25",
+    "index": 25,
+    "titleBm": "Sudut 25",
+    "titleEn": "Angle 25",
+    "source": "IMG_20261130_092233_00_163",
+    "thumb": "/panoramas/thumbs/p25.jpg",
+    "baseUrl": "/panoramas/p25/",
+    "links": [
+      {
+        "targetId": "p24",
+        "targetIndex": 24,
+        "yawDeg": -158.5,
+        "pitchDeg": -17.29
+      }
+    ]
+  },
+  {
+    "id": "p26",
+    "index": 26,
+    "titleBm": "Sudut 26",
+    "titleEn": "Angle 26",
+    "source": "IMG_20261130_092506_00_164",
+    "thumb": "/panoramas/thumbs/p26.jpg",
+    "baseUrl": "/panoramas/p26/",
+    "links": [
+      {
+        "targetId": "p27",
+        "targetIndex": 27,
+        "yawDeg": -118.25,
+        "pitchDeg": -51.15
+      },
+      {
+        "targetId": "p40",
+        "targetIndex": 40,
+        "yawDeg": -101.58,
+        "pitchDeg": -17.53
+      },
+      {
+        "targetId": "p17",
+        "targetIndex": 17,
+        "yawDeg": -99.99,
+        "pitchDeg": -10.8
+      }
+    ]
+  },
+  {
+    "id": "p27",
+    "index": 27,
+    "titleBm": "Sudut 27",
+    "titleEn": "Angle 27",
+    "source": "IMG_20261130_092549_00_165",
+    "thumb": "/panoramas/thumbs/p27.jpg",
+    "baseUrl": "/panoramas/p27/",
+    "links": [
+      {
+        "targetId": "p40",
+        "targetIndex": 40,
+        "yawDeg": 68.73,
+        "pitchDeg": -23.88
+      },
+      {
+        "targetId": "p26",
+        "targetIndex": 26,
+        "yawDeg": -114.22,
+        "pitchDeg": -43.23
+      },
+      {
+        "targetId": "p17",
+        "targetIndex": 17,
+        "yawDeg": 71.11,
+        "pitchDeg": -13.25
+      }
+    ]
+  },
+  {
+    "id": "p28",
+    "index": 28,
+    "titleBm": "Sudut 28",
+    "titleEn": "Angle 28",
+    "source": "IMG_20261130_092633_00_166",
+    "thumb": "/panoramas/thumbs/p28.jpg",
+    "baseUrl": "/panoramas/p28/",
+    "links": []
+  },
+  {
+    "id": "p29",
+    "index": 29,
+    "titleBm": "Sudut 29",
+    "titleEn": "Angle 29",
+    "source": "IMG_20261130_092712_00_167",
+    "thumb": "/panoramas/thumbs/p29.jpg",
+    "baseUrl": "/panoramas/p29/",
+    "links": []
+  },
+  {
+    "id": "p30",
+    "index": 30,
+    "titleBm": "Sudut 30",
+    "titleEn": "Angle 30",
+    "source": "IMG_20261130_092949_00_168",
+    "thumb": "/panoramas/thumbs/p30.jpg",
+    "baseUrl": "/panoramas/p30/",
+    "links": [
+      {
+        "targetId": "p24",
+        "targetIndex": 24,
+        "yawDeg": 85.83,
+        "pitchDeg": -33.54
+      },
+      {
+        "targetId": "p32",
+        "targetIndex": 32,
+        "yawDeg": -81.65,
+        "pitchDeg": 9.17
+      }
+    ]
+  },
+  {
+    "id": "p31",
+    "index": 31,
+    "titleBm": "Sudut 31",
+    "titleEn": "Angle 31",
+    "source": "IMG_20261130_093144_00_169",
+    "thumb": "/panoramas/thumbs/p31.jpg",
+    "baseUrl": "/panoramas/p31/",
+    "links": [
+      {
+        "targetId": "p30",
+        "targetIndex": 30,
+        "yawDeg": -69.48,
+        "pitchDeg": -41.41
+      }
+    ]
+  },
+  {
+    "id": "p32",
+    "index": 32,
+    "titleBm": "Sudut 32",
+    "titleEn": "Angle 32",
+    "source": "IMG_20261130_093319_00_170",
+    "thumb": "/panoramas/thumbs/p32.jpg",
+    "baseUrl": "/panoramas/p32/",
+    "links": [
+      {
+        "targetId": "p30",
+        "targetIndex": 30,
+        "yawDeg": 58.96,
+        "pitchDeg": -32.55
+      },
+      {
+        "targetId": "p33",
+        "targetIndex": 33,
+        "yawDeg": -81.56,
+        "pitchDeg": -28.88
+      },
+      {
+        "targetId": "p39",
+        "targetIndex": 39,
+        "yawDeg": -9.82,
+        "pitchDeg": -18.97
+      },
+      {
+        "targetId": "p34",
+        "targetIndex": 34,
+        "yawDeg": -36.2,
+        "pitchDeg": -16.66
+      },
+      {
+        "targetId": "p38",
+        "targetIndex": 38,
+        "yawDeg": 24.4,
+        "pitchDeg": -29.62
+      },
+      {
+        "targetId": "p37",
+        "targetIndex": 37,
+        "yawDeg": 19.37,
+        "pitchDeg": -17.18
+      },
+      {
+        "targetId": "p36",
+        "targetIndex": 36,
+        "yawDeg": 12.05,
+        "pitchDeg": -11.02
+      },
+      {
+        "targetId": "p35",
+        "targetIndex": 35,
+        "yawDeg": -10.33,
+        "pitchDeg": -10.28
+      }
+    ]
+  },
+  {
+    "id": "p33",
+    "index": 33,
+    "titleBm": "Sudut 33",
+    "titleEn": "Angle 33",
+    "source": "IMG_20261130_093453_00_171",
+    "thumb": "/panoramas/thumbs/p33.jpg",
+    "baseUrl": "/panoramas/p33/",
+    "links": [
+      {
+        "targetId": "p32",
+        "targetIndex": 32,
+        "yawDeg": 91.23,
+        "pitchDeg": -25.62
+      },
+      {
+        "targetId": "p34",
+        "targetIndex": 34,
+        "yawDeg": -16.9,
+        "pitchDeg": -22.79
+      },
+      {
+        "targetId": "p39",
+        "targetIndex": 39,
+        "yawDeg": 18.62,
+        "pitchDeg": -21.01
+      },
+      {
+        "targetId": "p38",
+        "targetIndex": 38,
+        "yawDeg": 52.99,
+        "pitchDeg": -19.34
+      },
+      {
+        "targetId": "p37",
+        "targetIndex": 37,
+        "yawDeg": 35.5,
+        "pitchDeg": -15.76
+      },
+      {
+        "targetId": "p36",
+        "targetIndex": 36,
+        "yawDeg": 17.32,
+        "pitchDeg": -11.11
+      },
+      {
+        "targetId": "p35",
+        "targetIndex": 35,
+        "yawDeg": -5.19,
+        "pitchDeg": -11.38
+      }
+    ]
+  },
+  {
+    "id": "p34",
+    "index": 34,
+    "titleBm": "Sudut 34",
+    "titleEn": "Angle 34",
+    "source": "IMG_20261130_093632_00_172",
+    "thumb": "/panoramas/thumbs/p34.jpg",
+    "baseUrl": "/panoramas/p34/",
+    "links": [
+      {
+        "targetId": "p32",
+        "targetIndex": 32,
+        "yawDeg": 46.17,
+        "pitchDeg": -18.55
+      },
+      {
+        "targetId": "p39",
+        "targetIndex": 39,
+        "yawDeg": -10,
+        "pitchDeg": -44.17
+      },
+      {
+        "targetId": "p35",
+        "targetIndex": 35,
+        "yawDeg": -99,
+        "pitchDeg": -21.05
+      },
+      {
+        "targetId": "p36",
+        "targetIndex": 36,
+        "yawDeg": -57.76,
+        "pitchDeg": -18.11
+      },
+      {
+        "targetId": "p33",
+        "targetIndex": 33,
+        "yawDeg": 83.22,
+        "pitchDeg": -22.44
+      },
+      {
+        "targetId": "p37",
+        "targetIndex": 37,
+        "yawDeg": -24.35,
+        "pitchDeg": -20.93
+      },
+      {
+        "targetId": "p38",
+        "targetIndex": 38,
+        "yawDeg": 5.62,
+        "pitchDeg": -21.23
+      }
+    ]
+  },
+  {
+    "id": "p35",
+    "index": 35,
+    "titleBm": "Sudut 35",
+    "titleEn": "Angle 35",
+    "source": "IMG_20261130_093737_00_173",
+    "thumb": "/panoramas/thumbs/p35.jpg",
+    "baseUrl": "/panoramas/p35/",
+    "links": [
+      {
+        "targetId": "p39",
+        "targetIndex": 39,
+        "yawDeg": 157.4,
+        "pitchDeg": -20.54
+      },
+      {
+        "targetId": "p34",
+        "targetIndex": 34,
+        "yawDeg": -162.72,
+        "pitchDeg": -22.51
+      },
+      {
+        "targetId": "p36",
+        "targetIndex": 36,
+        "yawDeg": 89.79,
+        "pitchDeg": -24.14
+      },
+      {
+        "targetId": "p37",
+        "targetIndex": 37,
+        "yawDeg": 123.98,
+        "pitchDeg": -18.66
+      },
+      {
+        "targetId": "p38",
+        "targetIndex": 38,
+        "yawDeg": 144.12,
+        "pitchDeg": -14.01
+      },
+      {
+        "targetId": "p33",
+        "targetIndex": 33,
+        "yawDeg": -178.81,
+        "pitchDeg": -10.78
+      },
+      {
+        "targetId": "p32",
+        "targetIndex": 32,
+        "yawDeg": 161.21,
+        "pitchDeg": -10.19
+      }
+    ]
+  },
+  {
+    "id": "p36",
+    "index": 36,
+    "titleBm": "Sudut 36",
+    "titleEn": "Angle 36",
+    "source": "IMG_20261130_093843_00_174",
+    "thumb": "/panoramas/thumbs/p36.jpg",
+    "baseUrl": "/panoramas/p36/",
+    "links": [
+      {
+        "targetId": "p35",
+        "targetIndex": 35,
+        "yawDeg": -94.16,
+        "pitchDeg": -23.56
+      },
+      {
+        "targetId": "p39",
+        "targetIndex": 39,
+        "yawDeg": -155.34,
+        "pitchDeg": -19.38
+      },
+      {
+        "targetId": "p37",
+        "targetIndex": 37,
+        "yawDeg": 170.8,
+        "pitchDeg": -27.97
+      },
+      {
+        "targetId": "p38",
+        "targetIndex": 38,
+        "yawDeg": 174.56,
+        "pitchDeg": -15.82
+      },
+      {
+        "targetId": "p34",
+        "targetIndex": 34,
+        "yawDeg": -129.88,
+        "pitchDeg": -14.56
+      },
+      {
+        "targetId": "p33",
+        "targetIndex": 33,
+        "yawDeg": -158.58,
+        "pitchDeg": -10.05
+      },
+      {
+        "targetId": "p32",
+        "targetIndex": 32,
+        "yawDeg": -177.79,
+        "pitchDeg": -10.87
+      }
+    ]
+  },
+  {
+    "id": "p37",
+    "index": 37,
+    "titleBm": "Sudut 37",
+    "titleEn": "Angle 37",
+    "source": "IMG_20261130_094014_00_175",
+    "thumb": "/panoramas/thumbs/p37.jpg",
+    "baseUrl": "/panoramas/p37/",
+    "links": [
+      {
+        "targetId": "p39",
+        "targetIndex": 39,
+        "yawDeg": 151.9,
+        "pitchDeg": -29.69
+      },
+      {
+        "targetId": "p36",
+        "targetIndex": 36,
+        "yawDeg": -103.2,
+        "pitchDeg": -31.95
+      },
+      {
+        "targetId": "p35",
+        "targetIndex": 35,
+        "yawDeg": -144.01,
+        "pitchDeg": -19.37
+      },
+      {
+        "targetId": "p34",
+        "targetIndex": 34,
+        "yawDeg": 165.26,
+        "pitchDeg": -16.99
+      },
+      {
+        "targetId": "p33",
+        "targetIndex": 33,
+        "yawDeg": 123.79,
+        "pitchDeg": -14.56
+      },
+      {
+        "targetId": "p38",
+        "targetIndex": 38,
+        "yawDeg": 89.95,
+        "pitchDeg": -33.23
+      },
+      {
+        "targetId": "p32",
+        "targetIndex": 32,
+        "yawDeg": 97.98,
+        "pitchDeg": -17.15
+      }
+    ]
+  },
+  {
+    "id": "p38",
+    "index": 38,
+    "titleBm": "Sudut 38",
+    "titleEn": "Angle 38",
+    "source": "IMG_20261130_094100_00_176",
+    "thumb": "/panoramas/thumbs/p38.jpg",
+    "baseUrl": "/panoramas/p38/",
+    "links": [
+      {
+        "targetId": "p39",
+        "targetIndex": 39,
+        "yawDeg": -161.67,
+        "pitchDeg": -29.66
+      },
+      {
+        "targetId": "p34",
+        "targetIndex": 34,
+        "yawDeg": -172.89,
+        "pitchDeg": -17.77
+      },
+      {
+        "targetId": "p33",
+        "targetIndex": 33,
+        "yawDeg": 145.21,
+        "pitchDeg": -16.14
+      },
+      {
+        "targetId": "p35",
+        "targetIndex": 35,
+        "yawDeg": -138.92,
+        "pitchDeg": -13.39
+      },
+      {
+        "targetId": "p36",
+        "targetIndex": 36,
+        "yawDeg": -100.46,
+        "pitchDeg": -16.68
+      },
+      {
+        "targetId": "p37",
+        "targetIndex": 37,
+        "yawDeg": -99.46,
+        "pitchDeg": -37.51
+      },
+      {
+        "targetId": "p32",
+        "targetIndex": 32,
+        "yawDeg": 103.07,
+        "pitchDeg": -28.31
+      }
+    ]
+  },
+  {
+    "id": "p39",
+    "index": 39,
+    "titleBm": "Sudut 39",
+    "titleEn": "Angle 39",
+    "source": "IMG_20261130_094143_00_177",
+    "thumb": "/panoramas/thumbs/p39.jpg",
+    "baseUrl": "/panoramas/p39/",
+    "links": [
+      {
+        "targetId": "p32",
+        "targetIndex": 32,
+        "yawDeg": 3.02,
+        "pitchDeg": -84.02
+      },
+      {
+        "targetId": "p33",
+        "targetIndex": 33,
+        "yawDeg": 4.32,
+        "pitchDeg": -82.94
+      },
+      {
+        "targetId": "p34",
+        "targetIndex": 34,
+        "yawDeg": 95.63,
+        "pitchDeg": -29.35
+      },
+      {
+        "targetId": "p38",
+        "targetIndex": 38,
+        "yawDeg": -62.32,
+        "pitchDeg": -31.84
+      },
+      {
+        "targetId": "p37",
+        "targetIndex": 37,
+        "yawDeg": -103.95,
+        "pitchDeg": -32.38
+      },
+      {
+        "targetId": "p36",
+        "targetIndex": 36,
+        "yawDeg": -151.35,
+        "pitchDeg": -21.58
+      },
+      {
+        "targetId": "p35",
+        "targetIndex": 35,
+        "yawDeg": 165.59,
+        "pitchDeg": -21.89
+      }
+    ]
+  },
+  {
+    "id": "p40",
+    "index": 40,
+    "titleBm": "Sudut 40",
+    "titleEn": "Angle 40",
+    "source": "IMG_20261130_094339_00_178",
+    "thumb": "/panoramas/thumbs/p40.jpg",
+    "baseUrl": "/panoramas/p40/",
+    "links": [
+      {
+        "targetId": "p01",
+        "targetIndex": 1,
+        "yawDeg": -32.06,
+        "pitchDeg": -15.74
+      },
+      {
+        "targetId": "p17",
+        "targetIndex": 17,
+        "yawDeg": -88.45,
+        "pitchDeg": -25.24
+      },
+      {
+        "targetId": "p27",
+        "targetIndex": 27,
+        "yawDeg": 96.37,
+        "pitchDeg": -24.77
+      },
+      {
+        "targetId": "p16",
+        "targetIndex": 16,
+        "yawDeg": -102.16,
+        "pitchDeg": 27.26
+      },
+      {
+        "targetId": "p02",
+        "targetIndex": 2,
+        "yawDeg": -53.47,
+        "pitchDeg": -9.44
+      },
+      {
+        "targetId": "p15",
+        "targetIndex": 15,
+        "yawDeg": -86.71,
+        "pitchDeg": -12.62
+      },
+      {
+        "targetId": "p06",
+        "targetIndex": 6,
+        "yawDeg": -83.12,
+        "pitchDeg": -7.67
+      },
+      {
+        "targetId": "p07",
+        "targetIndex": 7,
+        "yawDeg": -83.52,
+        "pitchDeg": 8.69
+      },
+      {
+        "targetId": "p03",
+        "targetIndex": 3,
+        "yawDeg": -65.29,
+        "pitchDeg": -7.48
+      },
+      {
+        "targetId": "p08",
+        "targetIndex": 8,
+        "yawDeg": -65.55,
+        "pitchDeg": 8.34
+      },
+      {
+        "targetId": "p09",
+        "targetIndex": 9,
+        "yawDeg": -46.19,
+        "pitchDeg": -6.29
+      },
+      {
+        "targetId": "p10",
+        "targetIndex": 10,
+        "yawDeg": -46.08,
+        "pitchDeg": 6.78
+      },
+      {
+        "targetId": "p21",
+        "targetIndex": 21,
+        "yawDeg": -30.35,
+        "pitchDeg": -8.26
+      },
+      {
+        "targetId": "p20",
+        "targetIndex": 20,
+        "yawDeg": -30.17,
+        "pitchDeg": 8.54
+      },
+      {
+        "targetId": "p19",
+        "targetIndex": 19,
+        "yawDeg": -13.25,
+        "pitchDeg": -10.04
+      },
+      {
+        "targetId": "p23",
+        "targetIndex": 23,
+        "yawDeg": 6.11,
+        "pitchDeg": -11.05
+      }
+    ]
+  }
+]

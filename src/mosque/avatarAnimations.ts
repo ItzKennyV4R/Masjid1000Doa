@@ -735,9 +735,9 @@ export function matchExternalClip(
   if (!clips.length) return null;
   const patterns: Record<AnimationStateName, RegExp> = {
     idle: /idle|stand|breath/i,
-    walk: /walk|stride/i,
+    walk: /^(?!.*slow).*(walk|stride)/i,
     run: /run|sprint|jog/i,
-    wave: /wave|greet|hello/i,
+    wave: /wave|hello/i,
     doa: /doa|pray|dua|supplicat/i,
     sitting: /sit|kneel|tahiyat/i,
     qiyam: /qiyam|stand|idle/i,
@@ -747,5 +747,9 @@ export function matchExternalClip(
     clap: /clap|applaud/i,
   };
   const rx = patterns[state];
-  return clips.find((c) => rx.test(c.name)) || (state === 'idle' ? clips[0] : null);
+  return (
+    clips.find((c) => rx.test(c.name)) ||
+    (state === 'walk' ? clips.find((c) => /walk|stride/i.test(c.name)) || null : null) ||
+    (state === 'idle' ? clips[0] : null)
+  );
 }

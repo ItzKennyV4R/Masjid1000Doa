@@ -51,6 +51,24 @@ export interface MinimapSnapshot {
   usingCustomGlb: boolean;
 }
 
+export interface PanoramaLink {
+  targetId: string;
+  targetIndex: number;
+  yawDeg: number;
+  pitchDeg: number;
+}
+
+export interface PanoramaManifestItem {
+  id: string;
+  index: number;
+  titleBm: string;
+  titleEn: string;
+  source?: string;
+  thumb: string;
+  baseUrl: string;
+  links?: PanoramaLink[];
+}
+
 export interface EngineCallbacks {
   onLoadProgress: (pct: number, stage: 'textures' | 'hall' | 'ready') => void;
   onHotspotSelect: (hotspot: HotspotDef) => void;
@@ -138,6 +156,10 @@ export class MosqueWorldEngine {
   private sparkRenderer: SparkRenderer | null = null;
   private splatGroup: THREE.Group | null = null;
   private splatMesh: SplatMesh | null = null;
+  private panoCubeLoader = new THREE.CubeTextureLoader();
+  private panoCubeCache = new Map<string, THREE.CubeTexture>();
+  private activePanoTexture: THREE.CubeTexture | null = null;
+  private activePanoUrl: string | null = null;
   private stairPatch: { group: THREE.Group; dispose: () => void } | null = null;
   private stairPatchEnabled = true;
   private splatTransform: SplatTransformConfig = { ...DEFAULT_SPLAT_TRANSFORM };
@@ -238,12 +260,12 @@ export class MosqueWorldEngine {
     this.scene.fog = this.defaultFog;
 
     // SparkRenderer integrates 3D Gaussian Splatting (.PLY/.SPZ) directly into the Three.js scene
-    // Low blurAmount + minAlpha culling keeps tiles, calligraphy & glass partitions sharp
+    // Crisp low blurAmount + high-precision SH3 splats keep tiles, calligraphy & dome razor-sharp
     this.sparkRenderer = new SparkRenderer({
       renderer: this.renderer,
-      maxStdDev: this.isMobileDevice ? Math.sqrt(6) : Math.sqrt(7),
-      blurAmount: this.isMobileDevice ? 0.16 : 0.10,
-      minAlpha: 4 / 255,
+      maxStdDev: this.isMobileDevice ? Math.sqrt(6.5) : Math.sqrt(8),
+      blurAmount: this.isMobileDevice ? 0.11 : 0.06,
+      minAlpha: 5 / 255,
       focalAdjustment: 1.0,
       sortRadial: true,
     });
@@ -319,12 +341,12 @@ export class MosqueWorldEngine {
     this.scene.background = new THREE.Color(0x12161d);
     this.scene.fog = null;
 
-    // Optional pre-configured GLB assets in /public (skipped cleanly if null)
+    // Optional custom GLB override when configured
     if (MOSQUE_GLB_URL) {
       try {
         await this.loadCustomGlb(MOSQUE_GLB_URL);
       } catch {
-        // Fall back to procedural hall
+        // Fall back to splat or procedural hall
       }
     }
     if (BOY_GLB_URL) {
@@ -353,7 +375,7 @@ export class MosqueWorldEngine {
     this.clock.start();
     this.tick();
 
-    // Stream & mount the 3D Gaussian Splat mosque interior (VIDEO3_1.PLY) in the background
+    // Stream & mount the 3D Gaussian Splatting interior (VIDEO3_1.spz)
     if (MOSQUE_PLY_URL) {
       this.loadMosquePly(MOSQUE_PLY_URL);
     }
@@ -444,21 +466,40 @@ export class MosqueWorldEngine {
   }
 
   private applyInteriorVisibility() {
-    const useSplat = this.interiorMode === 'splat' && Boolean(this.splatGroup && this.splatMesh?.isInitialized);
+    const isPano360 =
+      this.inWorld && this.cameraMode === 'photo360' && Boolean(this.activePanoTexture);
+    const useSplat =
+      this.inWorld &&
+      !isPano360 &&
+      this.interiorMode === 'splat' &&
+      Boolean(this.splatGroup && this.splatMesh?.isInitialized);
 
     if (this.splatGroup) {
       this.splatGroup.visible = useSplat;
     }
     if (this.mosqueBuild) {
-      const showProcedural = !useSplat && !this.customGlbGroup;
+      const showProcedural = this.inWorld && !isPano360 && !useSplat && !this.customGlbGroup;
       this.mosqueBuild.hallGroup.visible = showProcedural;
       this.mosqueBuild.exteriorGroup.visible = showProcedural;
+    }
+    if (this.customGlbGroup) {
+      this.customGlbGroup.visible = this.inWorld && !isPano360;
+    }
+    this.hotspotGroup.visible = false;
+
+    if (isPano360 && this.activePanoTexture) {
+      this.scene.background = this.activePanoTexture;
+      this.scene.fog = null;
+      this.renderer.toneMappingExposure = 1.0;
+      this.localAvatar.setBodyVisible(false);
+      this.localAvatar.setNameTagVisible(false);
+      return;
     }
 
     if (useSplat) {
       this.scene.background = new THREE.Color(0x12161d);
       this.scene.fog = null;
-      this.renderer.toneMappingExposure = 1.14;
+      this.renderer.toneMappingExposure = 1.18;
       this.activeWalkBounds = {
         minX: SPLAT_HALL_BOUNDS.minX,
         maxX: SPLAT_HALL_BOUNDS.maxX,
@@ -479,20 +520,19 @@ export class MosqueWorldEngine {
       this.playerTargetY = safeY;
       this.localAvatar.root.position.set(this.playerX, this.playerY, this.playerZ);
       this.localAvatar.setOutdoors(false);
-    } else if (!this.customGlbGroup) {
-      this.scene.background = new THREE.Color(0x1f344d);
-      this.scene.fog = this.defaultFog;
-      this.renderer.toneMappingExposure = 1.08;
-      this.playerY = 0;
-      this.playerTargetY = 0;
-      this.activeWalkBounds = {
-        minX: HALL_BOUNDS.minX,
-        maxX: HALL_BOUNDS.maxX,
-        minZ: HALL_BOUNDS.minZ,
-        maxZ: HALL_BOUNDS.maxZ,
-        useObstacles: true,
-      };
+      const showAvatar = this.cameraMode !== 'first' || this.tourActive;
+      this.localAvatar.setBodyVisible(showAvatar);
+      this.localAvatar.setNameTagVisible(showAvatar);
+      this.updateFootwearZone();
+      return;
     }
+
+    // Welcome / Avatar Customizer studio background
+    this.scene.background = new THREE.Color(0x12161d);
+    this.scene.fog = null;
+    this.renderer.toneMappingExposure = 1.08;
+    this.localAvatar.setBodyVisible(true);
+    this.localAvatar.setNameTagVisible(true);
     this.updateFootwearZone();
   }
 
@@ -573,15 +613,28 @@ export class MosqueWorldEngine {
   public setInWorld(active: boolean) {
     this.inWorld = active;
     if (active) {
-      this.playerYaw = Math.PI;
-      this.camYaw = 0;
-      this.camPitch = this.cameraMode === 'first' ? 0 : 0.12;
+      this.cameraMode = 'third';
+      this.camera.fov = this.isMobileDevice ? 64 : 58;
+      this.camera.updateProjectionMatrix();
+      this.playerX = 0.0;
+      this.playerZ = 2.0;
+      this.playerY = 0.05;
+      this.playerTargetY = 0.05;
+      this.playerYaw = 0; // Face +Z (Qibla wall in VIDEO3_1.spz)
+      this.camYaw = Math.PI;
+      this.camPitch = 0.12;
+      this.localAvatar.root.position.set(this.playerX, this.playerY, this.playerZ);
       this.localAvatar.root.rotation.y = this.playerYaw;
-      this.localAvatar.setBodyVisible(this.cameraMode !== 'first' || this.tourActive);
+      this.localAvatar.setBodyVisible(true);
+      this.localAvatar.setNameTagVisible(true);
       this.updateFootwearZone();
+      this.applyInteriorVisibility();
     } else {
+      this.camera.fov = this.isMobileDevice ? 64 : 58;
+      this.camera.updateProjectionMatrix();
       this.localAvatar.setBodyVisible(true);
       this.localAvatar.setOutdoors(false);
+      this.applyInteriorVisibility();
     }
   }
 
@@ -611,10 +664,48 @@ export class MosqueWorldEngine {
 
   public setCameraMode(mode: CameraMode) {
     this.cameraMode = mode;
-    this.localAvatar.setBodyVisible(mode !== 'first');
+    this.localAvatar.setBodyVisible(mode !== 'first' && mode !== 'photo360');
     if (mode === 'photo360') {
       this.tourActive = false;
-      this.camPitch = 0.08;
+      this.camPitch = 0.04;
+      if (!this.activePanoUrl) {
+        void this.loadPanoramaAngle('/panoramas/p01/');
+      }
+    }
+    this.applyInteriorVisibility();
+  }
+
+  public async loadPanoramaAngle(baseUrl: string): Promise<void> {
+    this.activePanoUrl = baseUrl;
+    const cached = this.panoCubeCache.get(baseUrl);
+    if (cached) {
+      this.activePanoTexture = cached;
+      this.applyInteriorVisibility();
+      return;
+    }
+
+    try {
+      this.panoCubeLoader.setPath(baseUrl);
+      const tex = await this.panoCubeLoader.loadAsync([
+        'px.jpg',
+        'nx.jpg',
+        'py.jpg',
+        'ny.jpg',
+        'pz.jpg',
+        'nz.jpg',
+      ]);
+      if (this.disposed) {
+        tex.dispose();
+        return;
+      }
+      tex.colorSpace = THREE.SRGBColorSpace;
+      this.panoCubeCache.set(baseUrl, tex);
+      if (this.activePanoUrl === baseUrl) {
+        this.activePanoTexture = tex;
+        this.applyInteriorVisibility();
+      }
+    } catch (err) {
+      console.warn('[Masjid1000Doa] Failed to load 360 panorama cubemap:', baseUrl, err);
     }
   }
 
@@ -660,20 +751,21 @@ export class MosqueWorldEngine {
     }
 
     this.customGlbGroup = loaded.group;
+    this.activeWalkBounds = {
+      ...loaded.walkBounds,
+      useObstacles: false,
+    };
+    this.playerX = 0;
+    this.playerZ = Math.min(loaded.walkBounds.maxZ * 0.45, 2.5);
+    this.playerY = 0;
+    this.playerTargetY = 0;
+    this.localAvatar.root.position.set(this.playerX, 0, this.playerZ);
+
     this.scene.add(this.customGlbGroup);
 
     if (this.mosqueBuild) {
       this.mosqueBuild.hallGroup.visible = false;
     }
-
-    this.activeWalkBounds = {
-      ...loaded.walkBounds,
-      useObstacles: false,
-    };
-
-    this.playerX = 0;
-    this.playerZ = Math.min(loaded.walkBounds.maxZ * 0.55, 6);
-    this.localAvatar.root.position.set(this.playerX, 0, this.playerZ);
   }
 
   public restoreProceduralHall() {
@@ -743,10 +835,7 @@ export class MosqueWorldEngine {
   // Collision & Movement
   // ---------------------------------------------------------------------------
   private resolveCollision(nx: number, nz: number): [number, number, number] {
-    const useSplatCollision =
-      this.interiorMode === 'splat' && Boolean(this.splatMesh?.isInitialized);
-
-    if (useSplatCollision) {
+    if (this.interiorMode === 'splat' && this.splatMesh?.isInitialized) {
       // Substep movement so sprinting cannot tunnel through thin glass partitions
       const moveDx = nx - this.playerX;
       const moveDz = nz - this.playerZ;
@@ -1106,6 +1195,13 @@ export class MosqueWorldEngine {
     const tag = (e.target as HTMLElement | null)?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
     this.keys.add(e.code);
+    if (this.inWorld && !e.repeat) {
+      if (e.code === 'Digit1') {
+        this.triggerLocalEmote('salam');
+      } else if (e.code === 'Digit2') {
+        this.triggerLocalEmote('wave');
+      }
+    }
   };
 
   private onKeyUp = (e: KeyboardEvent) => {
@@ -1159,8 +1255,8 @@ export class MosqueWorldEngine {
       if (!this.tourActive) {
         const sensitivity = e.pointerType === 'touch' ? 0.0066 : 0.0052;
         this.camYaw -= dx * sensitivity;
-        const maxPitch = this.cameraMode === 'photo360' || this.cameraMode === 'first' ? 1.1 : 0.45;
-        const minPitch = this.cameraMode === 'photo360' || this.cameraMode === 'first' ? -0.85 : -0.28;
+        const maxPitch = this.cameraMode === 'photo360' ? 1.35 : this.cameraMode === 'first' ? 1.1 : 0.45;
+        const minPitch = this.cameraMode === 'photo360' ? -1.35 : this.cameraMode === 'first' ? -0.85 : -0.28;
         this.camPitch = THREE.MathUtils.clamp(
           this.camPitch + (this.cameraMode === 'third' ? dy * sensitivity : -dy * sensitivity),
           minPitch,
@@ -1251,6 +1347,12 @@ export class MosqueWorldEngine {
       this.stairPatch.dispose();
       this.stairPatch = null;
     }
+    for (const tex of this.panoCubeCache.values()) {
+      tex.dispose();
+    }
+    this.panoCubeCache.clear();
+    this.activePanoTexture = null;
+
     if (this.splatMesh) {
       this.splatMesh.dispose();
       this.splatMesh = null;

@@ -9,6 +9,7 @@
  *  - Full GLTFLoader swap for user-uploaded mosque .GLB files
  */
 import * as THREE from 'three';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import {
   createCalligraphyPlaqueTexture,
@@ -663,11 +664,16 @@ export function buildProceduralMosque(
  * Loads a user-uploaded custom mosque .GLB file (from File or URL),
  * normalizes its floor to y = 0, enables soft shadows, and computes walkable bounds.
  */
-export async function loadCustomMosqueGLB(source: File | string): Promise<{
+export async function loadCustomMosqueGLB(
+  source: File | string,
+): Promise<{
   group: THREE.Group;
   walkBounds: { minX: number; maxX: number; minZ: number; maxZ: number };
 }> {
   const loader = new GLTFLoader();
+  const draco = new DRACOLoader();
+  draco.setDecoderPath('/draco/');
+  loader.setDRACOLoader(draco);
   let gltf: { scene: THREE.Group };
 
   if (typeof source === 'string') {
@@ -696,9 +702,14 @@ export async function loadCustomMosqueGLB(source: File | string): Promise<{
 
   const normBox = new THREE.Box3().setFromObject(group);
   const center = normBox.getCenter(new THREE.Vector3());
-  group.position.x -= center.x;
-  group.position.z -= center.z;
-  group.position.y -= normBox.min.y;
+  // Preserve authored real-world origin (carpet top at y=0, hall centered) for Masjid Al-Khairiah GLB
+  const isAuthoredOrigin =
+    Math.abs(center.x) < 2.0 && Math.abs(center.z) < 2.5 && normBox.min.y >= -0.25 && normBox.min.y <= 0.05;
+  if (!isAuthoredOrigin) {
+    group.position.x -= center.x;
+    group.position.z -= center.z;
+    group.position.y -= normBox.min.y;
+  }
 
   group.traverse((child) => {
     if ((child as THREE.Mesh).isMesh) {
@@ -707,6 +718,7 @@ export async function loadCustomMosqueGLB(source: File | string): Promise<{
       m.receiveShadow = true;
     }
   });
+  draco.dispose();
 
   const finalBox = new THREE.Box3().setFromObject(group);
   const marginX = Math.max(1.2, (finalBox.max.x - finalBox.min.x) * 0.08);

@@ -128,7 +128,59 @@ export function WelcomeScreen({
     onChangeAvatar({ ...avatar, ...patch });
   };
 
+  type ColorSlotKey = 'primaryColor' | 'outerColor' | 'bottomColor' | 'sampinColor' | 'headwearColor';
+  const [activeColorSlot, setActiveColorSlot] = useState<ColorSlotKey>('primaryColor');
+
+  const colorSlots: Array<{ key: ColorSlotKey; mat: string; label: Record<Language, string> }> = (() => {
+    switch (avatar.outfit) {
+      case 'baju_kurung':
+        return [
+          { key: 'primaryColor', mat: 'MAT_Top', label: { bm: 'Baju', en: 'Top' } },
+          { key: 'bottomColor', mat: 'MAT_Bottom', label: { bm: 'Kain', en: 'Skirt' } },
+          { key: 'headwearColor', mat: 'MAT_Headwear', label: { bm: 'Tudung', en: 'Hijab' } },
+        ];
+      case 'abaya':
+        return [
+          { key: 'primaryColor', mat: 'MAT_Top', label: { bm: 'Abaya', en: 'Abaya' } },
+          { key: 'headwearColor', mat: 'MAT_Headwear', label: { bm: 'Hijab', en: 'Hijab' } },
+        ];
+      case 'casual_f':
+        return [
+          { key: 'outerColor', mat: 'MAT_Outer', label: { bm: 'Kardigan', en: 'Cardigan' } },
+          { key: 'primaryColor', mat: 'MAT_Top', label: { bm: 'Tunik', en: 'Tunic' } },
+          { key: 'bottomColor', mat: 'MAT_Bottom', label: { bm: 'Seluar', en: 'Trousers' } },
+          { key: 'headwearColor', mat: 'MAT_Headwear', label: { bm: 'Hijab', en: 'Hijab' } },
+        ];
+      case 'baju_melayu':
+        return [
+          { key: 'primaryColor', mat: 'MAT_Top', label: { bm: 'Baju', en: 'Top' } },
+          { key: 'sampinColor', mat: 'MAT_Sampin', label: { bm: 'Sampin', en: 'Sampin' } },
+          { key: 'bottomColor', mat: 'MAT_Bottom', label: { bm: 'Seluar', en: 'Trousers' } },
+          { key: 'headwearColor', mat: 'MAT_Headwear', label: { bm: 'Songkok', en: 'Songkok' } },
+        ];
+      case 'thobe':
+        return [
+          { key: 'primaryColor', mat: 'MAT_Top', label: { bm: 'Thobe', en: 'Thobe' } },
+        ];
+      case 'casual_m':
+        return [
+          { key: 'outerColor', mat: 'MAT_Outer', label: { bm: 'Overshirt', en: 'Overshirt' } },
+          { key: 'primaryColor', mat: 'MAT_Top', label: { bm: 'Kemeja', en: 'Shirt' } },
+          { key: 'bottomColor', mat: 'MAT_Bottom', label: { bm: 'Seluar', en: 'Chinos' } },
+        ];
+      default:
+        return [
+          { key: 'primaryColor', mat: 'MAT_Top', label: { bm: 'Baju', en: 'Top' } },
+        ];
+    }
+  })();
+
+  const effectiveSlot: ColorSlotKey = colorSlots.some((s) => s.key === activeColorSlot)
+    ? activeColorSlot
+    : colorSlots[0].key;
+
   const applyOutfitDef = (def: OutfitOptionDef) => {
+    setActiveColorSlot(def.id === 'casual_f' || def.id === 'casual_m' ? 'outerColor' : 'primaryColor');
     update({
       gender: def.gender,
       outfit: def.id,
@@ -136,6 +188,9 @@ export function WelcomeScreen({
       fabric: def.defaultFabric,
       primaryColor: def.defaultPrimary,
       secondaryColor: def.defaultSecondary,
+      outerColor: def.defaultOuter,
+      bottomColor: def.defaultBottom,
+      sampinColor: def.defaultSampin,
       headwearColor: def.defaultHeadwearColor,
       hairStyle: def.gender === 'female' ? 'bun' : 'short',
     });
@@ -147,13 +202,17 @@ export function WelcomeScreen({
     if (firstOutfit) applyOutfitDef(firstOutfit);
   };
 
-  const handleColorSelect = (hex: string) => {
-    if (avatar.outfit === 'telekung') {
-      update({ primaryColor: hex, secondaryColor: hex, headwearColor: hex });
-    } else if (avatar.outfit === 'abaya' || avatar.outfit === 'thobe') {
-      update({ primaryColor: hex, secondaryColor: hex });
+  const handleSlotColorSelect = (hex: string) => {
+    if (effectiveSlot === 'primaryColor') {
+      if (avatar.outfit === 'abaya' || avatar.outfit === 'thobe') {
+        update({ primaryColor: hex, secondaryColor: hex, bottomColor: hex });
+      } else {
+        update({ primaryColor: hex });
+      }
+    } else if (effectiveSlot === 'bottomColor') {
+      update({ bottomColor: hex, secondaryColor: hex });
     } else {
-      update({ primaryColor: hex });
+      update({ [effectiveSlot]: hex } as Partial<AvatarConfig>);
     }
   };
 
@@ -296,13 +355,13 @@ export function WelcomeScreen({
               />
             </div>
 
-            {/* Boy / Girl */}
+            {/* Gender Switch: Wanita / Lelaki */}
             <div>
               <span className="block text-[13px] font-medium text-white/70 mb-1.5">
                 {t.characterLabel}
               </span>
               <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-white/6">
-                {(['male', 'female'] as Gender[]).map((g) => (
+                {(['female', 'male'] as Gender[]).map((g) => (
                   <button
                     key={g}
                     type="button"
@@ -313,7 +372,7 @@ export function WelcomeScreen({
                         : 'text-white/75 hover:text-white'
                     }`}
                   >
-                    {g === 'male' ? (lang === 'bm' ? 'Lelaki' : 'Boy') : lang === 'bm' ? 'Wanita' : 'Girl'}
+                    {g === 'female' ? (lang === 'bm' ? 'Wanita' : 'Female') : lang === 'bm' ? 'Lelaki' : 'Male'}
                   </button>
                 ))}
               </div>
@@ -346,12 +405,12 @@ export function WelcomeScreen({
               </div>
             </div>
 
-            {/* Modest Outfit */}
+            {/* Modest Modular Outfit Selector (Nusantara / Timur Tengah / Kasual Moden) */}
             <div>
               <span className="block text-[13px] font-medium text-white/70 mb-2">
                 {t.outfitLabel}
               </span>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 gap-1.5">
                 {outfitsForGender.map((opt) => {
                   const active = avatar.outfit === opt.id;
                   return (
@@ -359,7 +418,7 @@ export function WelcomeScreen({
                       key={opt.id}
                       type="button"
                       onClick={() => applyOutfitDef(opt)}
-                      className={`min-h-[44px] px-3 rounded-2xl text-left text-[14px] font-medium truncate transition-colors cursor-pointer ${
+                      className={`min-h-[42px] px-3.5 rounded-2xl text-left text-[13.5px] font-medium transition-colors cursor-pointer ${
                         active
                           ? 'bg-[#d4af37]/20 text-[#d4af37] border border-[#d4af37]/60'
                           : 'bg-white/6 text-white/85 border border-transparent hover:bg-white/10'
@@ -372,22 +431,92 @@ export function WelcomeScreen({
               </div>
             </div>
 
-            {/* Outfit Colour */}
+            {/* Footwear Toggle (Default: Barefoot indoors) */}
             <div>
-              <span className="block text-[13px] font-medium text-white/70 mb-2">
-                {t.colorLabel}
+              <span className="block text-[13px] font-medium text-white/70 mb-1.5">
+                {lang === 'bm' ? 'Alas Kaki' : 'Footwear'}
               </span>
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-white/6">
+                <button
+                  type="button"
+                  onClick={() => update({ showShoes: false })}
+                  className={`h-9 rounded-xl text-[13px] font-medium transition-colors cursor-pointer ${
+                    !avatar.showShoes
+                      ? 'bg-[#d4af37] text-[#111318]'
+                      : 'text-white/75 hover:text-white'
+                  }`}
+                >
+                  {lang === 'bm' ? 'Berkaki Ayam' : 'Barefoot'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => update({ showShoes: true })}
+                  className={`h-9 rounded-xl text-[13px] font-medium transition-colors cursor-pointer ${
+                    avatar.showShoes
+                      ? 'bg-[#d4af37] text-[#111318]'
+                      : 'text-white/75 hover:text-white'
+                  }`}
+                >
+                  {lang === 'bm' ? 'Pakai Kasut' : 'Wear Shoes'}
+                </button>
+              </div>
+            </div>
+
+            {/* Live Material Color Pickers + Preset Swatches */}
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-[13px] font-medium text-white/70">
+                  {t.colorLabel}
+                </span>
+                <label className="flex items-center gap-2 text-[12px] text-white/75 cursor-pointer">
+                  <span>{lang === 'bm' ? 'Pilih Bebas' : 'Custom'}</span>
+                  <input
+                    type="color"
+                    value={avatar[effectiveSlot]}
+                    onChange={(e) => handleSlotColorSelect(e.target.value)}
+                    aria-label="Custom material color picker"
+                    className="w-7 h-7 rounded-lg border border-white/20 bg-transparent cursor-pointer"
+                  />
+                </label>
+              </div>
+
+              {colorSlots.length > 1 && (
+                <div className="flex flex-wrap gap-1.5 mb-2.5">
+                  {colorSlots.map((slot) => {
+                    const active = effectiveSlot === slot.key;
+                    return (
+                      <button
+                        key={slot.key}
+                        type="button"
+                        onClick={() => setActiveColorSlot(slot.key)}
+                        className={`px-2.5 py-1 rounded-xl text-[12px] font-medium flex items-center gap-1.5 transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[#d4af37]/20 text-[#d4af37] border border-[#d4af37]/60'
+                            : 'bg-white/6 text-white/75 border border-transparent hover:bg-white/10'
+                        }`}
+                      >
+                        <span
+                          className="w-3 h-3 rounded-full border border-white/30"
+                          style={{ backgroundColor: avatar[slot.key] }}
+                        />
+                        <span>{slot.label[lang]}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center gap-2.5">
                 {GARMENT_SWATCHES.map((sw) => {
-                  const active = avatar.primaryColor.toLowerCase() === sw.hex.toLowerCase();
+                  const active = avatar[effectiveSlot].toLowerCase() === sw.hex.toLowerCase();
                   return (
                     <button
                       key={sw.id}
                       type="button"
-                      onClick={() => handleColorSelect(sw.hex)}
+                      onClick={() => handleSlotColorSelect(sw.hex)}
                       title={sw.label[lang]}
                       aria-label={sw.label[lang]}
-                      className={`w-9 h-9 rounded-full transition-transform cursor-pointer ${
+                      className={`w-8 h-8 rounded-full transition-transform cursor-pointer ${
                         active
                           ? 'ring-2 ring-[#d4af37] ring-offset-2 ring-offset-[#0e1118]'
                           : 'opacity-90 hover:opacity-100'

@@ -15,6 +15,7 @@
  *    head look-at tracking, simple foot IK grounding, and remote-player LOD.
  */
 import * as THREE from 'three';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import {
   AnimationStateName,
@@ -57,6 +58,15 @@ let sharedSkinNormal: THREE.CanvasTexture | null = null;
 let sharedSongketTex: THREE.CanvasTexture | null = null;
 let sharedGhutrahTex: THREE.CanvasTexture | null = null;
 let sharedClips: Record<AnimationStateName, THREE.AnimationClip> | null = null;
+let sharedDracoLoader: DRACOLoader | null = null;
+
+function getSharedDracoLoader(): DRACOLoader {
+  if (!sharedDracoLoader) {
+    sharedDracoLoader = new DRACOLoader();
+    sharedDracoLoader.setDecoderPath('/draco/');
+  }
+  return sharedDracoLoader;
+}
 
 function ensureSharedAssets() {
   if (!sharedCottonNormal) sharedCottonNormal = createFabricNormalMap('cotton');
@@ -335,6 +345,8 @@ export class MosqueAvatar {
   private rightLegClothHolder = new THREE.Group();
   private leftFootHolder = new THREE.Group();
   private rightFootHolder = new THREE.Group();
+  private proceduralSkinnedOutfitHolder = new THREE.Group();
+  private proceduralSkeleton: THREE.Skeleton | null = null;
 
   // PBR Materials
   private skinMat: THREE.MeshPhysicalMaterial;
@@ -366,7 +378,7 @@ export class MosqueAvatar {
   private emoteRemaining = 0;
 
   // Procedural life timers (random blink + smooth drift-free head look-at)
-  private nextBlinkTimer = 2.6;
+  private nextBlinkTimer = 3.2;
   private blinkPhase = 0; // 0 = open, >0 = blinking
   private lookYaw = 0;
   private lookPitch = 0;
@@ -391,6 +403,7 @@ export class MosqueAvatar {
   private fbxIdleAssets: Partial<Record<Gender, MixamoWalkAsset>> = {};
   private customPartRig: CustomPartRig = {};
   private customRestY = 0;
+  private customHeadCrownOffset = 0.2;
   private customWalkPhase = 0;
   private customIdleTime = 0;
   private customClothMaterials: TintedClothMaterial[] = [];
@@ -403,6 +416,12 @@ export class MosqueAvatar {
   private customAtlasKeepNoFeetIdx: THREE.BufferAttribute | null = null;
   private customOutfitHolders: THREE.Group[] = [];
   private customIsRpmPose = false;
+  private customIsModularAvatar = false;
+  private customModularMaterials: Array<{
+    name: string;
+    material: THREE.MeshStandardMaterial;
+    originalColor: THREE.Color;
+  }> = [];
   private customArmRelaxX = 0;
   private customHeadwearHolder = new THREE.Group();
   private morphMeshes: THREE.Mesh[] = [];
@@ -615,10 +634,10 @@ export class MosqueAvatar {
     head.position.set(0, 0.085, 0);
     neck.add(head);
 
-    // Arms (attached to Chest at shoulder height y ≈ 1.44m)
+    // Arms (graceful feminine shoulder proportions matching reference turnarounds)
     const leftUpperArm = new THREE.Bone();
     leftUpperArm.name = 'LeftUpperArm';
-    leftUpperArm.position.set(-0.2, 0.18, 0);
+    leftUpperArm.position.set(-0.165, 0.175, 0);
     chest.add(leftUpperArm);
 
     const leftForeArm = new THREE.Bone();
@@ -628,7 +647,7 @@ export class MosqueAvatar {
 
     const rightUpperArm = new THREE.Bone();
     rightUpperArm.name = 'RightUpperArm';
-    rightUpperArm.position.set(0.2, 0.18, 0);
+    rightUpperArm.position.set(0.165, 0.175, 0);
     chest.add(rightUpperArm);
 
     const rightForeArm = new THREE.Bone();
@@ -639,7 +658,7 @@ export class MosqueAvatar {
     // Legs (attached to Hips at y = 0.90m → 0.44m thigh + 0.42m shin + 0.04m ankle/sole = 0.90m)
     const leftThigh = new THREE.Bone();
     leftThigh.name = 'LeftThigh';
-    leftThigh.position.set(-0.104, -0.02, 0);
+    leftThigh.position.set(-0.095, -0.02, 0);
     hips.add(leftThigh);
 
     const leftShin = new THREE.Bone();
@@ -654,7 +673,7 @@ export class MosqueAvatar {
 
     const rightThigh = new THREE.Bone();
     rightThigh.name = 'RightThigh';
-    rightThigh.position.set(0.104, -0.02, 0);
+    rightThigh.position.set(0.095, -0.02, 0);
     hips.add(rightThigh);
 
     const rightShin = new THREE.Bone();
@@ -842,7 +861,6 @@ export class MosqueAvatar {
         this.hairMat,
       );
       this.headMeshGroup.add(brow);
-
       this.headMeshGroup.add(eyeGroup);
     }
 
@@ -912,6 +930,11 @@ export class MosqueAvatar {
     rightThigh.add(this.rightLegClothHolder);
     leftFoot.add(this.leftFootHolder);
     rightFoot.add(this.rightFootHolder);
+
+    // Build real THREE.Skeleton from procedural bones (in pristine rest pose) for SkinnedMesh garments
+    this.proceduralRoot.updateMatrixWorld(true);
+    this.proceduralSkeleton = new THREE.Skeleton(Object.values(this.bones));
+    this.proceduralRoot.add(this.proceduralSkinnedOutfitHolder);
   }
 
   private setupProceduralActions() {
@@ -1211,6 +1234,7 @@ export class MosqueAvatar {
     this.clearGroup(this.leftLegClothHolder);
     this.clearGroup(this.rightLegClothHolder);
     this.clearGroup(this.headwearHolder);
+    this.clearGroup(this.proceduralSkinnedOutfitHolder);
 
     const { outfit, headwear, gender } = this.config;
     const seg = this.isRemoteLod ? 12 : 22;
@@ -1751,6 +1775,7 @@ export class MosqueAvatar {
     buffer: ArrayBuffer,
   ): Promise<{ scene: THREE.Group; animations: THREE.AnimationClip[] }> {
     const loader = new GLTFLoader();
+    loader.setDRACOLoader(getSharedDracoLoader());
     return new Promise((resolve, reject) => {
       loader.parse(buffer, '', (res) => resolve(res), (err) => reject(err));
     });
@@ -1827,6 +1852,8 @@ export class MosqueAvatar {
     this.customAtlasKeepWithFeetIdx = null;
     this.customAtlasKeepNoFeetIdx = null;
     this.customIsRpmPose = false;
+    this.customIsModularAvatar = false;
+    this.customModularMaterials = [];
     this.customArmRelaxX = 0;
     this.customHasFbxWalk = false;
     this.customHasFbxIdle = false;
@@ -1885,10 +1912,15 @@ export class MosqueAvatar {
         this.customIsRpmPose = true;
       }
 
+      if (/^(F_Nus_|F_ME_|F_Cas_|M_Nus_|M_ME_|M_Cas_)/i.test(name)) {
+        this.customIsModularAvatar = true;
+      }
+
       if ((child as THREE.Mesh).isMesh) {
         const mesh = child as THREE.Mesh;
         mesh.castShadow = true;
         mesh.receiveShadow = true;
+        mesh.frustumCulled = false;
 
         const isTopMesh = /outfit_top|shirt|jacket|hoodie|top$/i.test(name);
         const isBottomMesh = /outfit_bottom|pant|trouser|bottom$/i.test(name);
@@ -1916,7 +1948,16 @@ export class MosqueAvatar {
           const std = m as THREE.MeshStandardMaterial;
           std.envMapIntensity = 0.85;
 
-          const combinedName = `${name} ${std.name || ''}`;
+          const matName = std.name || '';
+          if (matName && !this.customModularMaterials.some((e) => e.material === std)) {
+            this.customModularMaterials.push({
+              name: matName,
+              material: std,
+              originalColor: std.color.clone(),
+            });
+          }
+
+          const combinedName = `${name} ${matName}`;
           const isSkinOrFace = skinOrFacePattern.test(combinedName);
           const isExplicitCloth = clothHintPattern.test(combinedName);
 
@@ -1953,7 +1994,11 @@ export class MosqueAvatar {
     // For single-mesh baked Ready Player Me GLBs (no separate top/bottom meshes),
     // strip out the original baked clothes (torso/arms/hips/legs) via skinning weights
     // so only the realistic head, neck, hands (+ feet outdoors) remain under our metaverse outfits!
-    if (this.customTopMeshes.length === 0 && this.customBottomMeshes.length === 0) {
+    if (
+      !this.customIsModularAvatar &&
+      this.customTopMeshes.length === 0 &&
+      this.customBottomMeshes.length === 0
+    ) {
       model.traverse((child) => {
         if (!this.customAtlasSkinnedMesh && (child as THREE.SkinnedMesh).isSkinnedMesh) {
           this.prepareStrippedAtlasIndices(child as THREE.SkinnedMesh);
@@ -1971,7 +2016,7 @@ export class MosqueAvatar {
 
     // Detect T-pose vs A-pose on uploaded rigged arms so arms always relax naturally at the sides
     model.updateMatrixWorld(true);
-    if (this.customPartRig.leftArm) {
+    if (!this.customIsModularAvatar && this.customPartRig.leftArm) {
       const armWorldQuat = new THREE.Quaternion();
       this.customPartRig.leftArm.obj.getWorldQuaternion(armWorldQuat);
       const armAxis = new THREE.Vector3(0, 1, 0).applyQuaternion(armWorldQuat);
@@ -1982,11 +2027,43 @@ export class MosqueAvatar {
       }
     }
 
-    // Mount separate modest headwear / veil holder & tailored traditional outfit overlays
-    this.attachCustomHeadwearAnchor(model, targetHeight);
-    this.rebuildCustomHeadwear();
-    this.rebuildCustomOutfitAndFootwear();
-    this.applyCustomClothingTint();
+    if (this.customIsModularAvatar) {
+      // Attach crisp procedural songket / ghutra patterns onto standardized Blender materials
+      // when glTF exported base PBR slots without baked image maps
+      for (const entry of this.customModularMaterials) {
+        if (entry.name.startsWith('MAT_Sampin') && !entry.material.map && sharedSongketTex) {
+          entry.material.map = sharedSongketTex;
+          entry.material.needsUpdate = true;
+        } else if (
+          entry.name.startsWith('MAT_Headwear_Ghutra') &&
+          !entry.material.map &&
+          sharedGhutrahTex
+        ) {
+          entry.material.map = sharedGhutrahTex;
+          entry.material.needsUpdate = true;
+        }
+      }
+      // Compute crown offset from Head bone to top of avatar so nametag anchors 0.22m above head
+      const headObj = this.headBone as THREE.Object3D | null;
+      if (headObj) {
+        headObj.getWorldPosition(_worldPos);
+        const rootY = this.root.position.y;
+        const headRelY = _worldPos.y - rootY;
+        const boxTopY = scaledBox.max.y + model.position.y;
+        this.customHeadCrownOffset = THREE.MathUtils.clamp(boxTopY - headRelY, 0.14, 0.28);
+      } else {
+        this.customHeadCrownOffset = 0.2;
+      }
+      // Blender modular GLBs ship with built-in outfits, headwear, footwear & PBR materials
+      this.syncModularOutfitVisibility();
+      this.applyModularMaterialColors();
+    } else {
+      // Mount separate modest headwear / veil holder & tailored traditional outfit overlays
+      this.attachCustomHeadwearAnchor(model, targetHeight);
+      this.rebuildCustomHeadwear();
+      this.rebuildCustomOutfitAndFootwear();
+      this.applyCustomClothingTint();
+    }
 
     // Bind AnimationMixer if the uploaded GLB ships with skeletal clips
     this.mixer.stopAllAction();
@@ -2016,10 +2093,144 @@ export class MosqueAvatar {
           this.actions[n] = action;
         }
       });
+      // Reuse walk clip at higher playback rate when a dedicated run clip isn't embedded
+      if (this.actions.walk && !this.actions.run) {
+        const runClip = this.actions.walk.getClip().clone();
+        runClip.name = 'run';
+        const runAction = this.mixer.clipAction(runClip);
+        runAction.loop = THREE.LoopRepeat;
+        this.actions.run = runAction;
+      }
       this.actions.idle?.play();
     }
     this.currentAnim = 'idle';
     this.applyFbxWalkClipForActiveModel();
+  }
+
+  /**
+   * Toggles built-in modular outfit meshes, hair/beard variants, and indoor barefoot vs
+   * outdoor shoes inside Blender-exported Avatar_Female.glb / Avatar_Male.glb.
+   */
+  private syncModularOutfitVisibility() {
+    if (!this.customModelRoot || !this.customIsModularAvatar) return;
+    const { outfit, gender, showShoes } = this.config;
+    const wearShoes = showShoes || this.isOutdoors;
+
+    const activePrefix =
+      gender === 'female'
+        ? outfit === 'abaya'
+          ? 'F_ME_'
+          : outfit === 'casual_f'
+            ? 'F_Cas_'
+            : 'F_Nus_'
+        : outfit === 'thobe'
+          ? 'M_ME_'
+          : outfit === 'casual_m'
+            ? 'M_Cas_'
+            : 'M_Nus_';
+
+    const activeShoeName =
+      gender === 'female'
+        ? outfit === 'abaya'
+          ? 'Mesh_Shoes_F_MiddleEast'
+          : outfit === 'casual_f'
+            ? 'Mesh_Shoes_F_Casual'
+            : 'Mesh_Shoes_F_Nusantara'
+        : outfit === 'thobe'
+          ? 'Mesh_Shoes_M_MiddleEast'
+          : outfit === 'casual_m'
+            ? 'Mesh_Shoes_M_Casual'
+            : 'Mesh_Shoes_M_Nusantara';
+
+    this.customModelRoot.traverse((child) => {
+      const n = child.name || '';
+      if (!n) return;
+
+      // Toggle modular outfit sets by prefix (Nusantara, MiddleEast, Casual)
+      if (/^(F_Nus_|F_ME_|F_Cas_|M_Nus_|M_ME_|M_Cas_)/.test(n)) {
+        child.visible = n.startsWith(activePrefix);
+        return;
+      }
+
+      // Toggle male hair / beard face variants
+      if (n.startsWith('Male_Hair_ShortClean')) {
+        child.visible = outfit === 'baju_melayu' || outfit === 'casual_m';
+        return;
+      }
+      if (n.startsWith('Male_Beard_Trimmed')) {
+        child.visible = outfit === 'thobe' || outfit === 'casual_m';
+        return;
+      }
+
+      // Toggle indoor bare feet vs footwear
+      if (n.startsWith('Mesh_Feet_')) {
+        child.visible = !wearShoes;
+        return;
+      }
+      if (n.startsWith('Mesh_Shoes_')) {
+        child.visible = wearShoes && n.startsWith(activeShoeName);
+      }
+    });
+  }
+
+  /**
+   * Applies live skin tone & outfit colour swatches/pickers to standardized Blender PBR
+   * materials (MAT_Headwear, MAT_Top, MAT_Outer, MAT_Bottom, MAT_Sampin) while preserving
+   * fabric shading, gold songket/embroidery accents, eyes, and agal.
+   */
+  private applyModularMaterialColors() {
+    if (!this.customModelRoot || !this.customIsModularAvatar) return;
+    const {
+      skin,
+      primaryColor,
+      outerColor,
+      bottomColor,
+      sampinColor,
+      headwearColor,
+      eyeColor,
+      hairColor,
+    } = this.config;
+
+    const applyColor = (
+      entry: { material: THREE.MeshStandardMaterial; originalColor: THREE.Color },
+      hex: string,
+      preservePatternStrength = 0.78,
+    ) => {
+      if (entry.material.map) {
+        _tintTarget.set(hex);
+        entry.material.color.set(0xffffff).lerp(_tintTarget, preservePatternStrength);
+      } else {
+        entry.material.color.set(hex);
+      }
+      entry.material.needsUpdate = true;
+    };
+
+    for (const entry of this.customModularMaterials) {
+      const mn = entry.name;
+      if (mn.startsWith('MAT_Skin')) {
+        entry.material.color.set(skin);
+        entry.material.needsUpdate = true;
+      } else if (mn.startsWith('MAT_Lips')) {
+        entry.material.color.set(skin).lerp(_lipTint, 0.36);
+        entry.material.needsUpdate = true;
+      } else if (mn.startsWith('MAT_Iris')) {
+        entry.material.color.set(eyeColor);
+        entry.material.needsUpdate = true;
+      } else if (mn.startsWith('MAT_Hair')) {
+        entry.material.color.set(hairColor);
+        entry.material.needsUpdate = true;
+      } else if (mn.startsWith('MAT_Top')) {
+        applyColor(entry, primaryColor);
+      } else if (mn.startsWith('MAT_Outer')) {
+        applyColor(entry, outerColor);
+      } else if (mn.startsWith('MAT_Bottom')) {
+        applyColor(entry, bottomColor);
+      } else if (mn.startsWith('MAT_Sampin')) {
+        applyColor(entry, sampinColor, 0.85);
+      } else if (mn.startsWith('MAT_Headwear') && !mn.includes('Ghutra')) {
+        applyColor(entry, headwearColor);
+      }
+    }
   }
 
   private attachCustomHeadwearAnchor(model: THREE.Group, targetHeight: number) {
@@ -2516,7 +2727,12 @@ export class MosqueAvatar {
     const state: AnimationStateName = this.activeEmote ?? (moveSpeed > 4.6 ? 'run' : moveSpeed > 0.12 ? 'walk' : 'idle');
 
     // If the GLB has a real embedded AnimationClip for this state, let AnimationMixer drive it!
-    if (this.actions[state]) return;
+    if (this.actions[state]) {
+      this.customModelRoot.position.y = this.customRestY;
+      this.customModelRoot.rotation.x = 0;
+      this.customModelRoot.rotation.y = 0;
+      return;
+    }
 
     this.customIdleTime += dt;
     const rig = this.customPartRig;
@@ -2734,7 +2950,8 @@ export class MosqueAvatar {
       next.hairStyle !== prev.hairStyle ||
       next.headwear !== prev.headwear ||
       genderChanged;
-    const footwearChanged = next.indoorFootwear !== prev.indoorFootwear;
+    const footwearChanged =
+      next.indoorFootwear !== prev.indoorFootwear || next.showShoes !== prev.showShoes;
 
     this.config = { ...next };
 
@@ -2764,10 +2981,15 @@ export class MosqueAvatar {
     if (genderChanged && (this.boyGlbAsset || this.girlGlbAsset)) {
       void this.syncActiveCharacterModel();
     } else if (this.customModelRoot) {
-      if (next.headwear !== prev.headwear) this.rebuildCustomHeadwear();
-      if (outfitChanged || footwearChanged) this.rebuildCustomOutfitAndFootwear();
-      this.applyCustomClothingTint();
-      if (genderChanged) this.applyFbxWalkClipForActiveModel();
+      if (this.customIsModularAvatar) {
+        if (outfitChanged || footwearChanged) this.syncModularOutfitVisibility();
+        this.applyModularMaterialColors();
+      } else {
+        if (next.headwear !== prev.headwear) this.rebuildCustomHeadwear();
+        if (outfitChanged || footwearChanged) this.rebuildCustomOutfitAndFootwear();
+        this.applyCustomClothingTint();
+        if (genderChanged) this.applyFbxWalkClipForActiveModel();
+      }
     } else if (genderChanged) {
       this.applyFbxWalkClipForActiveModel();
     }
@@ -2788,7 +3010,11 @@ export class MosqueAvatar {
     this.isOutdoors = outdoors;
     this.rebuildFootwear();
     if (this.customModelRoot) {
-      this.rebuildCustomOutfitAndFootwear();
+      if (this.customIsModularAvatar) {
+        this.syncModularOutfitVisibility();
+      } else {
+        this.rebuildCustomOutfitAndFootwear();
+      }
     }
   }
 
@@ -2891,11 +3117,11 @@ export class MosqueAvatar {
         const runAction = this.actions.run;
         if (runAction) runAction.timeScale = THREE.MathUtils.clamp(moveSpeed / 3.4, 1.15, 1.85);
       } else if (moveSpeed > 0.12) {
-        this.crossfadeTo('walk', 0.22);
+        this.crossfadeTo('walk', 0.2);
         const walkAction = this.actions.walk;
-        if (walkAction) walkAction.timeScale = THREE.MathUtils.clamp(moveSpeed / 2.4, 0.55, 1.55);
+        if (walkAction) walkAction.timeScale = THREE.MathUtils.clamp(moveSpeed / 2.2, 0.5, 1.85);
       } else {
-        this.crossfadeTo('idle', 0.28);
+        this.crossfadeTo('idle', 0.2);
       }
     }
 
@@ -2976,11 +3202,11 @@ export class MosqueAvatar {
       }
     }
 
-    // Random Natural Eye Blinking
+    // Random Natural Eye Blinking (every 3-5 seconds)
     this.nextBlinkTimer -= dt;
     if (this.nextBlinkTimer <= 0 && this.blinkPhase <= 0) {
       this.blinkPhase = 0.001;
-      this.nextBlinkTimer = 2.4 + Math.random() * 3.8;
+      this.nextBlinkTimer = 3.0 + Math.random() * 2.0;
     }
     let blinkWeight = 0;
     if (this.blinkPhase > 0) {
@@ -3002,6 +3228,14 @@ export class MosqueAvatar {
           infl[dict[key]] = blinkWeight;
         }
       }
+    }
+
+    // Dynamically anchor floating "Tetamu" nametag 0.22m above avatar's head
+    if (this.nameSprite && this.headBone) {
+      this.headBone.getWorldPosition(_worldPos);
+      const localHeadY = _worldPos.y - this.root.position.y;
+      const crownOffset = this.customModelRoot ? this.customHeadCrownOffset : 0.22;
+      this.nameSprite.position.y = localHeadY + crownOffset + 0.22;
     }
 
     // Natural Drift-Free Head Look-At Tracking toward camera
@@ -3083,6 +3317,8 @@ export class MosqueAvatar {
     this.customAtlasKeepWithFeetIdx = null;
     this.customAtlasKeepNoFeetIdx = null;
     this.customIsRpmPose = false;
+    this.customIsModularAvatar = false;
+    this.customModularMaterials = [];
     this.customArmRelaxX = 0;
     this.customHasFbxWalk = false;
     this.customHasFbxIdle = false;
